@@ -336,9 +336,18 @@ class CostAllocationService
         $totalCost = $dto->quantity * $costPrice;
 
         return DB::connection('tenant')->transaction(function () use ($order, $service, $dto, $unitPrice, $costPrice, $totalPrice, $totalCost, $userId) {
+            $employeeId = $dto->employee_id;
+            if ($employeeId === null && $dto->assigned_to !== null && ctype_digit((string) $dto->assigned_to)) {
+                $emp = \App\Models\Tenant\Employee::find((int) $dto->assigned_to)
+                    ?? \App\Models\Tenant\Employee::where('user_id', (int) $dto->assigned_to)->first()
+                    ?? \App\Models\Tenant\Employee::where('legacy_driver_id', (int) $dto->assigned_to)->first();
+                $employeeId = $emp?->id;
+            }
+
             $line = OrderServiceLine::create([
                 'order_of_service_id' => $order->id,
                 'service_id' => $service->id,
+                'employee_id' => $employeeId,
                 'assigned_to' => $dto->assigned_to,
                 'quantity' => $dto->quantity,
                 'unit_price' => $unitPrice,
@@ -353,7 +362,7 @@ class CostAllocationService
 
             $this->recalculateOrderTotals($order);
 
-            return $line;
+            return $line->load(['service', 'employee']);
         });
     }
 
@@ -378,6 +387,7 @@ class CostAllocationService
                 'cost_price' => $costPrice,
                 'total_price' => $totalPrice,
                 'total_cost' => $totalCost,
+                'employee_id' => $dto->has_employee_id ? $dto->employee_id : $line->employee_id,
                 'assigned_to' => $dto->assigned_to !== null ? $dto->assigned_to : $line->assigned_to,
                 'notes' => $dto->notes !== null ? $dto->notes : $line->notes,
                 'metadata' => $dto->metadata !== null ? $dto->metadata : $line->metadata,
@@ -403,7 +413,7 @@ class CostAllocationService
                 $this->recalculateOrderTotals($order);
             }
 
-            return $line;
+            return $line->load(['service', 'employee']);
         });
     }
 

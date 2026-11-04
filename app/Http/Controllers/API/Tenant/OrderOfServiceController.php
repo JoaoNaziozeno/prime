@@ -42,6 +42,13 @@ class OrderOfServiceController extends Controller
             $query->where('customer_id', $request->get('customer_id'));
         }
 
+        if ($request->filled('employee_id')) {
+            $employeeId = (int) $request->get('employee_id');
+            $query->whereHas('serviceLines', function ($sq) use ($employeeId) {
+                $sq->where('employee_id', $employeeId);
+            });
+        }
+
         // Busca por placa (com ou sem hífen), nº da OS ou dados do cliente
         if ($request->filled('search')) {
             $term = trim($request->get('search'));
@@ -67,7 +74,7 @@ class OrderOfServiceController extends Controller
         $perPage = min(max((int) $request->get('per_page', 20), 1), 100);
 
         $orders = $query
-            ->with(['customer', 'vehicle', 'branch'])
+            ->with(['customer', 'vehicle', 'branch', 'serviceLines.employee'])
             ->latest()
             ->paginate($perPage);
 
@@ -127,7 +134,7 @@ class OrderOfServiceController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load(['customer', 'vehicle', 'branch', 'items', 'productLines.product', 'serviceLines.service']);
+        $order->load(['customer', 'vehicle', 'branch', 'items', 'productLines.product', 'serviceLines.service', 'serviceLines.employee']);
 
         return response()->json(array_merge($order->toArray(), [
             'total_billed_price' => $order->total_billed_price,

@@ -111,4 +111,71 @@ describe('Drivers and Users migration to Employees', function () {
         // Verify drivers table was NOT dropped or emptied
         expect(Driver::count())->toBe(3);
     });
+
+    it('migrates order_service_lines.assigned_to to employee_id and uses employee_id in OS API and active_orders_count', function () {
+        $driver = Driver::factory()->create([
+            'name' => 'Cláudio Mecânico Chefe',
+            'cpf' => '99988877766',
+            'status' => 'active',
+        ]);
+
+        $branch = \App\Models\Tenant\Branch::factory()->create();
+        $customer = \App\Models\Tenant\Customer::factory()->create();
+        $vehicle = \App\Models\Tenant\Vehicle::factory()->create(['customer_id' => $customer->id]);
+        $service = \App\Models\Tenant\Service::factory()->create(['base_price' => 180]);
+
+        $order = \App\Models\Tenant\OrderOfService::factory()->create([
+            'customer_id' => $customer->id,
+            'vehicle_id' => $vehicle->id,
+            'branch_id' => $branch->id,
+            'status' => 'in_progress',
+        ]);
+
+        $legacyLine = \App\Models\Tenant\OrderServiceLine::create([
+            'order_of_service_id' => $order->id,
+            'service_id' => $service->id,
+            'assigned_to' => (string) $driver->id,
+            'quantity' => 1,
+            'unit_price' => 180,
+            'cost_price' => 50,
+            'total_price' => 180,
+            'total_cost' => 50,
+            'status' => 'in_progress',
+            'created_by' => (string) $this->owner->id,
+        ]);
+
+        $this->artisan('tenant:migrate-employees')->assertSuccessful();
+
+        $migratedEmployee = Employee::where('legacy_driver_id', $driver->id)->first();
+        expect($migratedEmployee)->not->toBeNull();
+
+        $legacyLine->refresh();
+        expect($legacyLine->employee_id)->toBe($migratedEmployee->id);
+
+        // Verify creating a new service line via API using employee_id
+        $apiUrl = 'http://migracao-tenant.prime-erp.local/api';
+        $headers = ['X-Tenant' => 'migracao-tenant'];
+
+        $storeResp = $this->actingAs($this->owner)
+            ->withHeaders($headers)
+            ->postJson("{$apiUrl}/orders/{$order->id}/services", [
+                'service_id' => $service->id,
+                'employee_id' => $migratedEmployee->id,
+                'quantity' => 2,
+                'unit_price' => 150,
+            ])->assertCreated();
+
+        expect($storeResp->json('employee_id'))->toBe($migratedEmployee->id)
+            ->and($storeResp->json('employee.name'))->toBe('Cláudio Mecânico Chefe');
+
+        // Verify GET /api/employees returns active_orders_count = 1 (distinct OS in progress)
+        $listResp = $this->actingAs($this->owner)
+            ->withHeaders($headers)
+            ->getJson("{$apiUrl}/employees")
+            ->assertOk();
+
+        $empRow = collect($listResp->json('data'))->firstWhere('id', $migratedEmployee->id);
+        expect($empRow)->not->toBeNull()
+            ->and($empRow['active_orders_count'])->toBe(1);
+    });
 });

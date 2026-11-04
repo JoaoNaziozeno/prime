@@ -93,6 +93,10 @@ export const orderService = {
   searchProducts(search) {
     return api.get('/products', { params: { search, per_page: 20 } });
   },
+
+  listAssignableEmployees() {
+    return api.get('/employees-options');
+  },
 };
 
 // Status da OS → rótulo e cor (badge Bootstrap)

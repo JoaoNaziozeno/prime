@@ -15,3 +15,4 @@ return new class extends Migration
         // Data migration is non-destructive; drivers table remains intact.
     }
 };
+

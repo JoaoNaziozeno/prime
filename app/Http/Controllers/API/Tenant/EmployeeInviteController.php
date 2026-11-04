@@ -111,3 +111,4 @@ class EmployeeInviteController extends Controller
         return [$employee, $user, null];
     }
 }
+

@@ -148,3 +148,4 @@ class WorkshopRbacSeeder extends Seeder
         $mechanicRole->permissions()->sync($mechanicIds);
     }
 }
+

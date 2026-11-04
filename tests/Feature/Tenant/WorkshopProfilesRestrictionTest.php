@@ -294,3 +294,4 @@ describe('Workshop Ready-Made Profiles (Dono, Balcão, Mecânico)', function () 
             ->getJson("{$this->api}/customers")->assertStatus(403);
     });
 });
+

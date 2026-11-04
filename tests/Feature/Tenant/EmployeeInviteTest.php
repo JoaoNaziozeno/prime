@@ -148,3 +148,4 @@ describe('Employee single-use invite flow', function () {
             ->assertJsonPath('data.email', 'paula@autocenter.com');
     });
 });
+

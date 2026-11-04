@@ -71,10 +71,14 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
-      path: '/employees',
-      name: 'employees',
-      component: () => import('../pages/Employees.vue'),
+      path: '/team',
+      name: 'team',
+      component: () => import('../pages/Team.vue'),
       meta: { requiresAuth: true }
+    },
+    {
+      path: '/employees',
+      redirect: '/team'
     },
     {
       path: '/cash',
@@ -90,9 +94,7 @@ const router = createRouter({
     },
     {
       path: '/users',
-      name: 'users',
-      component: () => import('../pages/Users.vue'),
-      meta: { requiresAuth: true }
+      redirect: '/team'
     }
   ]
 })

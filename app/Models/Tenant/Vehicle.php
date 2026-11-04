@@ -42,6 +42,11 @@ class Vehicle extends Model
         'odometer' => 'integer',
     ];
 
+    public function setOdometerAttribute($value): void
+    {
+        $this->attributes['odometer'] = $value ?? 0;
+    }
+
     /**
      * Constants
      */

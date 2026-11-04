@@ -63,6 +63,63 @@ class CustomerPortalService
         });
     }
 
+    /**
+     * Cliente aprovou o orçamento pelo link público.
+     */
+    public function approveQuote(OrderOfService $order, ?string $ip = null): OrderOfService
+    {
+        return DB::connection('tenant')->transaction(function () use ($order, $ip) {
+            if (!$order->isPendingApproval()) {
+                throw new InvalidArgumentException('Este orçamento não está mais aguardando aprovação.');
+            }
+
+            $order->status = OrderOfService::STATUS_APPROVED;
+            $order->approved_amount = $order->estimated_cost;
+            $order->setMetadataValue('quote', array_merge($order->getMetadataValue('quote', []), [
+                'approved_at' => now()->toIso8601String(),
+                'approved_by' => 'customer',
+                'approved_ip' => $ip,
+                'rejected_at' => null,
+                'rejection_reason' => null,
+            ]));
+            $order->save();
+
+            return $order;
+        });
+    }
+
+    /**
+     * Cliente recusou o orçamento: a OS volta para rascunho para a oficina ajustar e reenviar.
+     */
+    public function rejectQuote(OrderOfService $order, ?string $reason = null, ?string $ip = null): OrderOfService
+    {
+        return DB::connection('tenant')->transaction(function () use ($order, $reason, $ip) {
+            if (!$order->isPendingApproval()) {
+                throw new InvalidArgumentException('Este orçamento não está mais aguardando aprovação.');
+            }
+
+            $reason = $reason !== null ? trim($reason) : null;
+
+            $order->status = OrderOfService::STATUS_DRAFT;
+            $order->revokeQuoteToken();
+            $order->setMetadataValue('quote', array_merge($order->getMetadataValue('quote', []), [
+                'rejected_at' => now()->toIso8601String(),
+                'rejection_reason' => $reason ?: null,
+                'rejected_ip' => $ip,
+            ]));
+            $order->save();
+
+            $this->sendMessage(
+                $order,
+                'customer',
+                (string) $order->customer_id,
+                $reason ? "Orçamento recusado: {$reason}" : 'Orçamento recusado pelo cliente.'
+            );
+
+            return $order;
+        });
+    }
+
     public function sendMessage(OrderOfService $order, string $senderType, string $senderId, string $message): OrderMessage
     {
         if (!in_array($senderType, ['user', 'customer'])) {

@@ -35,7 +35,13 @@ class OrderOfService extends Model
         'actual_cost',
         'approved_amount',
         'reference_number',
+        'quote_token_hash',
+        'quote_token_expires_at',
         'metadata',
+    ];
+
+    protected $hidden = [
+        'quote_token_hash',
     ];
 
     protected $casts = [
@@ -46,6 +52,7 @@ class OrderOfService extends Model
         'actual_cost' => 'decimal:2',
         'approved_amount' => 'decimal:2',
         'metadata' => 'json',
+        'quote_token_expires_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -230,6 +237,44 @@ class OrderOfService extends Model
         ]);
 
         return true;
+    }
+
+    /**
+     * Enviar orçamento ao cliente: gera um novo token público (invalida o anterior)
+     * e devolve o token em texto puro, que não é armazenado.
+     */
+    public function issueQuoteToken(int $validDays = 7): string
+    {
+        $rawToken = \Illuminate\Support\Str::random(64);
+
+        $this->quote_token_hash = hash('sha256', $rawToken);
+        $this->quote_token_expires_at = now()->addDays($validDays);
+        $this->status = self::STATUS_PENDING_APPROVAL;
+        $this->setMetadataValue('quote', array_merge($this->getMetadataValue('quote', []), [
+            'sent_at' => now()->toIso8601String(),
+            'expires_at' => $this->quote_token_expires_at->toIso8601String(),
+        ]));
+        $this->save();
+
+        return $rawToken;
+    }
+
+    public static function findByQuoteToken(string $rawToken): ?self
+    {
+        return static::where('quote_token_hash', hash('sha256', $rawToken))->first();
+    }
+
+    public function hasValidQuoteToken(): bool
+    {
+        return $this->quote_token_hash !== null
+            && $this->quote_token_expires_at !== null
+            && $this->quote_token_expires_at->isFuture();
+    }
+
+    public function revokeQuoteToken(): void
+    {
+        $this->quote_token_hash = null;
+        $this->quote_token_expires_at = null;
     }
 
     /**

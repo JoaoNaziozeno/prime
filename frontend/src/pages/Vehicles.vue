@@ -279,7 +279,7 @@ const handleSubmit = async () => {
       payload.capacity_tons = Number(payload.capacity_tons);
     }
     if (payload.odometer === '' || payload.odometer === null) {
-      payload.odometer = null;
+      payload.odometer = 0;
     } else {
       payload.odometer = parseInt(payload.odometer, 10);
     }

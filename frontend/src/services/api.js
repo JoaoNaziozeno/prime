@@ -3,7 +3,7 @@ import axios from "axios";
 // Essa constante e so para iniciar o axios apontando para o backend laravel
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL ||
-        'http://localhost/api',
+        'http://localhost:8000/api',
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'

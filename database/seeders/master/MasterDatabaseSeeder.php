@@ -52,6 +52,11 @@ class MasterDatabaseSeeder extends Seeder
                 'created_by' => $superAdmin->id,
             ]);
 
+        $company1->users()->syncWithoutDetaching([
+            $superAdmin->id => ['role' => 'super_admin'],
+            $admin->id => ['role' => 'admin'],
+        ]);
+
         $company2 = Company::factory()
             ->active()
             ->create([

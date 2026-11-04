@@ -1,0 +1,388 @@
+/**
+ * VIA Design System - Estilo inspirado em viverdeia.ai
+ * Cores nobres: Deep Navy (#0A1F3B, #02162A), Glassmorphism, Shimmer e Cliques Táteis
+ * Aplicado globalmente para TODO o Prime ERP
+ */
+
+:root {
+  --via-navy: #0A1F3B;
+  --via-navy-deep: #02162A;
+  --via-navy-darker: #010B1A;
+  --via-navy-80: rgba(10, 31, 59, 0.8);
+  --via-navy-60: rgba(10, 31, 59, 0.6);
+  --via-navy-40: rgba(10, 31, 59, 0.4);
+  --via-navy-30: rgba(10, 31, 59, 0.3);
+  --via-navy-20: rgba(10, 31, 59, 0.2);
+  --via-navy-14: rgba(10, 31, 59, 0.14);
+  --via-navy-12: rgba(10, 31, 59, 0.12);
+  --via-navy-08: rgba(10, 31, 59, 0.08);
+  --via-navy-04: rgba(10, 31, 59, 0.04);
+  --via-navy-02: rgba(10, 31, 59, 0.02);
+
+  --via-white: #FFFFFF;
+  --via-bg: #F8FAFC;
+  --via-surface: #FFFFFF;
+  --via-border-soft: rgba(10, 31, 59, 0.08);
+  --via-border-strong: rgba(10, 31, 59, 0.16);
+
+  --via-glass-card: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(247, 248, 250, 0.74));
+  --via-glass-card-dark: linear-gradient(135deg, #0A1F3B 0%, #02162A 100%);
+  --via-surface-onnavy: linear-gradient(180deg, #FFFFFF 0%, #F5F7FA 100%);
+
+  --via-font: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --via-font-mono: 'Geist Mono', 'JetBrains Mono', monospace;
+
+  --via-radius-sm: 8px;
+  --via-radius-md: 14px;
+  --via-radius-lg: 18px;
+  --via-radius-pill: 999px;
+
+  --via-ease-snap: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --via-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --via-dur: 0.22s;
+}
+
+body {
+  font-family: var(--via-font);
+  background-color: var(--via-bg);
+  color: var(--via-navy);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6, .font-headline {
+  font-family: var(--via-font) !important;
+  font-weight: 600;
+  color: var(--via-navy);
+  letter-spacing: -0.02em;
+}
+
+/* ========================================================
+   1. BOTÕES GLOBAIS VIA (SHIMMER & CLIQUE TÁTIL EM TODOS OS BOTÕES)
+   ======================================================== */
+
+.btn, .via-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--via-radius-pill) !important;
+  font-family: var(--via-font);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 8px 18px;
+  font-size: 0.875rem;
+  transition: 
+    background var(--via-dur) ease,
+    border-color var(--via-dur) ease,
+    color var(--via-dur) ease,
+    transform 0.2s var(--via-ease-snap),
+    box-shadow var(--via-dur) ease,
+    filter 0.2s ease !important;
+  user-select: none;
+}
+
+/* O feixe de luz translúcido (Shimmer) para TODOS os botões */
+.btn::after, .via-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 45%,
+    rgba(255, 255, 255, 0.06) 60%,
+    transparent 100%
+  );
+  pointer-events: none;
+  transition: left 0.65s var(--via-ease-snap);
+}
+
+/* Hover: Elevação física, luz correndo e brilho */
+.btn:hover:not(:disabled), .via-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+
+.btn:hover:not(:disabled)::after, .via-btn:hover:not(:disabled)::after {
+  left: 120%;
+}
+
+/* Clique / Active: Efeito físico de compressão tátil */
+.btn:active:not(:disabled), .via-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985) !important;
+  transition-duration: 0.08s !important;
+}
+
+.btn:disabled, .via-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Variantes de Cores dos Botões */
+
+/* Primário & Dark (Navy Real Gradiente com luz interna) */
+.btn-primary, .btn-dark, .via-btn--primary {
+  background: linear-gradient(180deg, var(--via-navy), var(--via-navy-deep)) !important;
+  border-color: var(--via-navy) !important;
+  color: var(--via-white) !important;
+  box-shadow: 
+    0 1px rgba(255, 255, 255, 0.2) inset, 
+    0 -1px rgba(0, 0, 0, 0.15) inset, 
+    0 8px 18px -6px var(--via-navy-40);
+}
+
+.btn-primary:hover:not(:disabled), .btn-dark:hover:not(:disabled), .via-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 
+    0 1px rgba(255, 255, 255, 0.25) inset, 
+    0 -1px rgba(0, 0, 0, 0.15) inset, 
+    0 14px 28px -8px var(--via-navy-60), 
+    0 4px 12px -4px var(--via-navy-30);
+}
+
+.btn-primary:active:not(:disabled), .btn-dark:active:not(:disabled), .via-btn--primary:active:not(:disabled) {
+  box-shadow: 
+    0 2px 6px -2px var(--via-navy-40) inset, 
+    0 4px 10px -6px var(--via-navy-40);
+}
+
+/* Secundário / Branco com sombra suave */
+.btn-secondary, .btn-light, .via-btn--secondary {
+  background: var(--via-white) !important;
+  border: 1px solid var(--via-border-soft) !important;
+  color: var(--via-navy) !important;
+  box-shadow: 
+    0 1px rgba(255, 255, 255, 0.9) inset, 
+    0 2px 8px -2px var(--via-navy-08);
+}
+
+.btn-secondary:hover:not(:disabled), .btn-light:hover:not(:disabled), .via-btn--secondary:hover:not(:disabled) {
+  background: #F8FAFC !important;
+  border-color: var(--via-border-strong) !important;
+  color: var(--via-navy) !important;
+  box-shadow: 0 4px 14px -4px var(--via-navy-14);
+}
+
+/* Outline Buttons */
+.btn-outline-primary, .btn-outline-dark, .via-btn--outline {
+  background: transparent !important;
+  border-color: var(--via-border-strong) !important;
+  color: var(--via-navy) !important;
+}
+
+.btn-outline-primary:hover:not(:disabled), .btn-outline-dark:hover:not(:disabled), .via-btn--outline:hover:not(:disabled) {
+  background: rgba(10, 31, 59, 0.05) !important;
+  border-color: var(--via-navy) !important;
+  color: var(--via-navy) !important;
+}
+
+.btn-outline-secondary {
+  border-color: var(--via-border-soft) !important;
+  color: var(--via-navy-60) !important;
+}
+
+.btn-outline-secondary:hover:not(:disabled) {
+  background: rgba(10, 31, 59, 0.04) !important;
+  color: var(--via-navy) !important;
+  border-color: var(--via-border-strong) !important;
+}
+
+.btn-outline-danger {
+  border-color: rgba(225, 29, 72, 0.25) !important;
+  color: #e11d48 !important;
+}
+
+.btn-outline-danger:hover:not(:disabled) {
+  background: #fff1f2 !important;
+  border-color: #e11d48 !important;
+  color: #be123c !important;
+}
+
+/* ========================================================
+   2. CARDS GLOBAIS COM GLASSMORPHISM E LUZ AMBIENTE
+   ======================================================== */
+
+.card, .via-card {
+  position: relative;
+  border-radius: var(--via-radius-lg) !important;
+  background: var(--via-glass-card) !important;
+  border: 1px solid var(--via-border-soft) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 
+    0 1px rgba(255, 255, 255, 0.95) inset, 
+    0 10px 24px -16px var(--via-navy-12) !important;
+  transition: 
+    transform 0.26s var(--via-ease-snap), 
+    box-shadow 0.26s ease, 
+    border-color 0.26s ease;
+}
+
+/* Luz ambiente radial no topo esquerdo do card */
+.card::before, .via-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(540px 240px at 0% 0%, var(--via-navy-04), transparent 60%);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.6;
+  transition: opacity 0.26s ease;
+}
+
+.card:hover::before, .via-card:hover::before {
+  opacity: 1;
+}
+
+/* Card Escuro Especial (Cockpit / Hero) */
+.card-dark-hero, .via-card--dark, .bg-slate-900.card {
+  background: radial-gradient(ellipse 70% 80% at 10% 0%, rgba(30, 58, 95, 0.6) 0%, transparent 60%),
+              linear-gradient(135deg, var(--via-navy) 0%, var(--via-navy-deep) 100%) !important;
+  color: var(--via-white) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 
+    0 1px rgba(255, 255, 255, 0.15) inset, 
+    0 24px 48px -20px var(--via-navy-60) !important;
+}
+
+.card-dark-hero h1, .card-dark-hero h2, .card-dark-hero h3, .card-dark-hero h4, .card-dark-hero h5,
+.via-card--dark h1, .via-card--dark h2, .via-card--dark h3, .via-card--dark h4, .via-card--dark h5 {
+  color: var(--via-white) !important;
+}
+
+/* ========================================================
+   3. TABELAS REFINADAS VIA
+   ======================================================== */
+
+.table {
+  border-color: var(--via-border-soft) !important;
+}
+
+.table thead th {
+  background: rgba(10, 31, 59, 0.02) !important;
+  color: var(--via-navy-60) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  border-bottom: 1px solid var(--via-border-soft) !important;
+  padding: 12px 16px !important;
+}
+
+.table tbody td {
+  padding: 14px 16px !important;
+  color: var(--via-navy) !important;
+  border-bottom: 1px solid var(--via-border-soft) !important;
+}
+
+.table-hover tbody tr:hover {
+  background-color: rgba(10, 31, 59, 0.02) !important;
+}
+
+/* ========================================================
+   4. MODAIS E FORMULÁRIOS
+   ======================================================== */
+
+.modal-content, .via-modal-content {
+  border-radius: var(--via-radius-lg) !important;
+  border: 1px solid var(--via-border-soft) !important;
+  box-shadow: 0 24px 64px -16px var(--via-navy-40) !important;
+  background: #FFFFFF !important;
+}
+
+.form-control, .form-select {
+  border-radius: 10px !important;
+  border: 1px solid var(--via-border-soft) !important;
+  font-family: var(--via-font);
+  font-size: 0.875rem;
+  padding: 9px 14px;
+  color: var(--via-navy);
+  transition: all 0.2s var(--via-ease-snap);
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--via-navy) !important;
+  box-shadow: 0 0 0 3px rgba(10, 31, 59, 0.1) !important;
+}
+
+/* ========================================================
+   5. BADGES E PILLS
+   ======================================================== */
+
+.badge {
+  border-radius: var(--via-radius-pill) !important;
+  font-weight: 500 !important;
+  padding: 4px 10px !important;
+  font-family: var(--via-font);
+}
+
+.via-badge--navy {
+  background: rgba(10, 31, 59, 0.06);
+  color: var(--via-navy);
+  border: 1px solid rgba(10, 31, 59, 0.1);
+}
+
+.via-badge--success {
+  background: rgba(5, 150, 105, 0.08);
+  color: #047857;
+  border: 1px solid rgba(5, 150, 105, 0.2);
+}
+
+.via-badge--warning {
+  background: rgba(217, 119, 6, 0.08);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.2);
+}
+
+/* ========================================================
+   6. NAVEGAÇÃO EM ABAS VIA (FLOATING PILL TABS)
+   ======================================================== */
+
+.via-tab-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--via-white);
+  border: 1px solid var(--via-border-soft);
+  border-radius: var(--via-radius-pill);
+  box-shadow: 0 2px 8px -2px var(--via-navy-08);
+}
+
+.via-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: var(--via-radius-pill);
+  font-size: 0.825rem;
+  font-weight: 500;
+  border: none;
+  background: transparent;
+  color: var(--via-navy-60);
+  cursor: pointer;
+  transition: all 0.2s var(--via-ease-snap);
+}
+
+.via-tab-btn:hover {
+  color: var(--via-navy);
+  background: rgba(10, 31, 59, 0.03);
+}
+
+.via-tab-btn.active {
+  background: linear-gradient(180deg, var(--via-navy), var(--via-navy-deep));
+  color: var(--via-white);
+  box-shadow: 0 4px 12px -3px var(--via-navy-40);
+}

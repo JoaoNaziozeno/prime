@@ -114,6 +114,7 @@ Route::prefix('api')->middleware([
 
     // Order of Service Routes
     Route::apiResource('orders', OrderOfServiceController::class);
+    Route::post('/orders/{order}/send-quote', [OrderOfServiceController::class, 'sendQuote']);
     Route::post('/orders/{order}/approve', [OrderOfServiceController::class, 'approve']);
     Route::post('/orders/{order}/start', [OrderOfServiceController::class, 'start']);
     Route::post('/orders/{order}/complete', [OrderOfServiceController::class, 'complete']);

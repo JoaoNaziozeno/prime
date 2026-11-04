@@ -33,6 +33,25 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('../pages/Orders.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/orders/:id',
+      name: 'order-detail',
+      component: () => import('../pages/OrderDetail.vue'),
+      meta: { requiresAuth: true }
+    },
+    {
+      // Página pública do cliente (link enviado pelo WhatsApp): sem login e sem Sidebar
+      path: '/orcamento/:tenant/:token',
+      name: 'quote-approval',
+      component: () => import('../pages/QuoteApproval.vue'),
+      meta: { public: true }
+    },
+    {
       path: '/services',
       name: 'services',
       component: () => import('../pages/Services.vue'),

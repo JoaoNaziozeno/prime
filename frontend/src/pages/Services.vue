@@ -67,14 +67,18 @@ const fetchServices = async (page = 1) => {
   loading.value = true;
   error.value = '';
   try {
-    const response = await api.get('/services', {
-      params: {
-        search: search.value,
-        category_id: filterCategory.value,
-        is_active: 1, // listamos apenas ativos por padrão ou sem filtro
-        page
-      }
-    });
+    const params = {
+      is_active: 1,
+      page
+    };
+    if (search.value && search.value.trim()) {
+      params.search = search.value.trim();
+    }
+    if (filterCategory.value) {
+      params.category_id = filterCategory.value;
+    }
+
+    const response = await api.get('/services', { params });
     services.value = response.data.data || [];
     pagination.value = {
       current_page: response.data.current_page || 1,

@@ -18,7 +18,8 @@ const navigationItems = [
   { name: 'dashboard', label: 'Dashboard', icon: 'bi-grid-1x2-fill', disabled: false },
   { name: 'customers', label: 'Clientes', icon: 'bi-people-fill', disabled: false },
   { name: 'vehicles', label: 'Veículos', icon: 'bi-truck', disabled: false },
-  { name: 'services', label: 'Ordens de Serviços', icon: 'bi-wrench-adjustable', disabled: false },
+  { name: 'orders', label: 'Ordens de Serviço', icon: 'bi-clipboard2-check-fill', disabled: false },
+  { name: 'services', label: 'Serviços', icon: 'bi-wrench-adjustable', disabled: false },
   { name: 'cash', label: 'Caixa & Tesouraria', icon: 'bi-cash-coin', disabled: false },
   { name: 'products', label: 'Estoque e Produtos', icon: 'bi-box-seam-fill', disabled: false },
   { name: 'employees', label: 'Funcionários', icon: 'bi-person-badge', disabled: false },
@@ -152,17 +153,17 @@ const navigateTo = (item) => {
 
 /* Hover Link */
 .hover-link:hover {
-  background-color: rgba(15, 23, 42, 0.04);
-  color: #0f172a !important;
+  background-color: rgba(10, 31, 59, 0.04);
+  color: #0A1F3B !important;
 }
 
-/* Link Ativo - Baseado no design do Stitch */
+/* Link Ativo - Baseado no design do Viver de IA (VIA) */
 .active-link {
-  background-color: rgba(15, 23, 42, 0.06);
-  color: #0f172a !important;
+  background-color: rgba(10, 31, 59, 0.07);
+  color: #0A1F3B !important;
   font-weight: 600;
   position: relative;
-  border-radius: 0 6px 6px 0 !important;
+  border-radius: 0 8px 8px 0 !important;
 }
 .active-link::before {
   content: "";
@@ -171,7 +172,7 @@ const navigateTo = (item) => {
   top: 15%;
   height: 70%;
   width: 3.5px;
-  background-color: #0f172a; /* Cor primária do Stitch */
+  background-color: #0A1F3B; /* Navy Real */
   border-radius: 0 4px 4px 0;
 }
 

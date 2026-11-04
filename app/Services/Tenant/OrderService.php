@@ -9,10 +9,16 @@ use App\Models\Tenant\Vehicle;
 use App\Models\Tenant\Branch;
 use App\DTOs\Tenant\CreateOrderDTO;
 use App\DTOs\Tenant\UpdateOrderDTO;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class OrderService
 {
+    public function __construct(
+        private CostAllocationService $costAllocationService
+    ) {}
+
     /**
      * Create a new order of service
      */
@@ -26,7 +32,7 @@ class OrderService
             Vehicle::findOrFail($dto->vehicle_id);
         }
 
-        $order = OrderOfService::create([
+        $attributes = [
             'customer_id' => $dto->customer_id,
             'vehicle_id' => $dto->vehicle_id,
             'branch_id' => $dto->branch_id,
@@ -36,14 +42,46 @@ class OrderService
             'description' => $dto->description,
             'internal_notes' => $dto->internal_notes,
             'expected_end_date' => $dto->expected_end_date,
-            'estimated_cost' => $dto->estimated_cost,
+            'estimated_cost' => $dto->estimated_cost ?? 0,
             'metadata' => [
                 'source' => 'api',
                 'created_at' => now()->toIso8601String(),
             ],
-        ]);
+        ];
+
+        // Duas OS abertas ao mesmo tempo podem calcular o mesmo número: tenta de novo
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $order = DB::connection('tenant')->transaction(fn () => OrderOfService::create(
+                    $attributes + ['reference_number' => $this->nextReferenceNumber()]
+                ));
+                break;
+            } catch (UniqueConstraintViolationException $e) {
+                if ($attempt >= 3) {
+                    throw $e;
+                }
+            }
+        }
 
         return $order;
+    }
+
+    /**
+     * Próximo número sequencial de OS no formato OS-000001
+     */
+    private function nextReferenceNumber(): string
+    {
+        // Ignora números fora do padrão sequencial (ex.: importados ou de factories: OS-AB-123456)
+        $last = OrderOfService::withTrashed()
+            ->where('reference_number', 'like', 'OS-%')
+            ->where('reference_number', 'not like', 'OS-%-%')
+            ->orderByRaw('LENGTH(reference_number) DESC')
+            ->orderByDesc('reference_number')
+            ->value('reference_number');
+
+        $next = $last && preg_match('/^OS-(\d+)$/', $last, $m) ? ((int) $m[1]) + 1 : 1;
+
+        return 'OS-' . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -94,7 +132,11 @@ class OrderService
             throw new \InvalidArgumentException('Order cannot start from ' . $order->status . ' status');
         }
 
-        $order->start($userId);
+        // Baixa as peças do orçamento e inicia na mesma transação: sem estoque, a OS não inicia
+        DB::connection('tenant')->transaction(function () use ($order, $userId) {
+            $this->costAllocationService->allocateStockForOrder($order);
+            $order->start($userId);
+        });
 
         return $order;
     }

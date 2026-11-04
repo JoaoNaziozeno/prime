@@ -73,14 +73,18 @@ const fetchProducts = async (page = 1) => {
   loading.value = true;
   error.value = '';
   try {
-    const response = await api.get('/products', {
-      params: {
-        search: search.value,
-        category_id: filterCategory.value,
-        status: filterStatus.value || 'active', // 'active' ou 'low_stock' / 'out_of_stock'
-        page
-      }
-    });
+    const params = {
+      status: filterStatus.value || 'active',
+      page
+    };
+    if (search.value && search.value.trim()) {
+      params.search = search.value.trim();
+    }
+    if (filterCategory.value) {
+      params.category_id = filterCategory.value;
+    }
+
+    const response = await api.get('/products', { params });
     products.value = response.data.data || [];
     pagination.value = {
       current_page: response.data.current_page || 1,

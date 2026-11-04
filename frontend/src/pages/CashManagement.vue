@@ -174,7 +174,7 @@ const loadPaymentMethods = async () => {
       paymentMethodsList.value = res.data;
     }
   } catch (err) {
-    // Usa métodos padrão se tabela vazia
+    // Mantém métodos padrão caso endpoint não retorne
   }
 };
 
@@ -199,7 +199,7 @@ const handleOpenSession = async () => {
   try {
     await cashStore.openSession(openForm.value.cash_register_id, openForm.value.opening_balance);
     showOpenSessionModal.value = false;
-    showSuccess('Caixa aberto com sucesso! Bom turno.');
+    showSuccess('Caixa aberto com sucesso. Bom turno!');
   } catch (err) {
     showError(err.response?.data?.error || err.message);
   } finally {
@@ -220,7 +220,7 @@ const handleRequestBleed = async () => {
     showBleedModal.value = false;
     bleedForm.value.amount = 0;
     bleedForm.value.notes = '';
-    showSuccess(`Sangria de ${formatCurrency(amt)} solicitada sob protocolo ${res.transfer?.protocol_number}! Entregue o envelope ao Administrador.`);
+    showSuccess(`Sangria de ${formatCurrency(amt)} solicitada sob protocolo ${res.transfer?.protocol_number}. Entregue o malote ao Administrador.`);
     await loadTransfers();
   } catch (err) {
     showError(err.response?.data?.error || err.message);
@@ -248,11 +248,11 @@ const handleBlindClose = async () => {
 
     const diff = parseFloat(res.difference) || 0;
     if (diff === 0) {
-      showSuccess('Caixa fechado com sucesso! Saldo apurado 100% exato.');
+      showSuccess('Caixa fechado com sucesso! Saldo apurado 100% conferido.');
     } else if (diff > 0) {
-      showSuccess(`Caixa fechado. Houve SOBRA de caixa de ${formatCurrency(diff)}.`);
+      showSuccess(`Caixa fechado. Houve sobra de caixa de ${formatCurrency(diff)}.`);
     } else {
-      showError(`Caixa fechado. Houve FALTA de caixa de ${formatCurrency(Math.abs(diff))}. Verifique com o gestor.`);
+      showError(`Caixa fechado. Houve falta de caixa de ${formatCurrency(Math.abs(diff))}. Comunique a gerência.`);
     }
   } catch (err) {
     showError(err.response?.data?.error || err.message);
@@ -296,7 +296,7 @@ const handleReceiveOs = async () => {
   try {
     await cashStore.receiveOrderPayment(receiveOsForm.value.order_id, receiveOsForm.value.splits);
     showReceiveOsModal.value = false;
-    showSuccess('Recebimento de O.S liquidado com sucesso!');
+    showSuccess('Recebimento de O.S registrado com sucesso!');
     await cashStore.fetchCurrentSession();
     await loadPendingOrders();
   } catch (err) {
@@ -334,7 +334,7 @@ const handleAcceptTransfer = async (transferId) => {
   loading.value = true;
   try {
     await cashStore.acceptTransfer(transferId, 'Conferido fisicamente e aceito');
-    showSuccess('Transferência confirmada! Valores creditados no Caixa Central com sucesso.');
+    showSuccess('Transferência confirmada! Valores creditados no Caixa Central.');
     await loadTransfers();
   } catch (err) {
     showError(err.response?.data?.error || err.message);
@@ -375,7 +375,7 @@ const handleCreateRegister = async () => {
     await cashService.createRegister(newRegisterForm.value);
     showNewRegisterModal.value = false;
     newRegisterForm.value.name = '';
-    showSuccess('Novo caixa cadastrado com sucesso!');
+    showSuccess('Novo ponto de caixa cadastrado com sucesso!');
     await cashStore.fetchRegisters();
   } catch (err) {
     showError(err.response?.data?.error || err.message);
@@ -386,96 +386,94 @@ const handleCreateRegister = async () => {
 </script>
 
 <template>
-  <div class="d-flex min-vh-100 bg-light">
-    <!-- Sidebar -->
+  <div class="d-flex min-vh-100 app-bg">
+    <!-- Sidebar Modular (fixa na esquerda: 260px) -->
     <Sidebar />
 
-    <!-- Main Content -->
-    <main class="flex-grow-1 p-4 overflow-auto">
-      <!-- Top Alert Messages -->
-      <div v-if="successMessage" class="alert alert-success alert-dismissible fade show shadow-sm d-flex align-items-center gap-2" role="alert">
-        <i class="bi bi-check-circle-fill fs-5"></i>
-        <div>{{ successMessage }}</div>
+    <!-- Área de Conteúdo Principal (compensando a largura da sidebar) -->
+    <div class="flex-grow-1 min-vh-100 p-4" style="margin-left: 260px;">
+      
+      <!-- Top Alert Messages Sóbrios -->
+      <div v-if="successMessage" class="alert via-alert-success alert-dismissible fade show mb-3 d-flex align-items-center gap-2" role="alert">
+        <i class="bi bi-check2-circle fs-5 text-emerald-700"></i>
+        <span class="small fw-medium">{{ successMessage }}</span>
         <button type="button" class="btn-close ms-auto" @click="successMessage = ''"></button>
       </div>
 
-      <div v-if="errorMessage" class="alert alert-danger alert-dismissible fade show shadow-sm d-flex align-items-center gap-2" role="alert">
-        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-        <div>{{ errorMessage }}</div>
+      <div v-if="errorMessage" class="alert via-alert-danger alert-dismissible fade show mb-3 d-flex align-items-center gap-2" role="alert">
+        <i class="bi bi-exclamation-circle fs-5 text-rose-700"></i>
+        <span class="small fw-medium">{{ errorMessage }}</span>
         <button type="button" class="btn-close ms-auto" @click="errorMessage = ''"></button>
       </div>
 
-      <!-- Alerta Amigável de Teto de Gaveta -->
-      <div v-if="cashStore.isOverDrawerLimit" class="alert alert-warning border-start border-warning border-4 shadow-sm mb-4">
-        <div class="d-flex align-items-center justify-content-between">
-          <div class="d-flex align-items-center gap-3">
-            <div class="p-2 bg-warning-subtle text-warning rounded-circle">
-              <i class="bi bi-shield-exclamation fs-4"></i>
-            </div>
-            <div>
-              <h6 class="mb-0 fw-bold text-dark">Alerta de Segurança Física: Teto de Gaveta Atingido!</h6>
-              <p class="mb-0 text-muted small">
-                O saldo em dinheiro desta gaveta ({{ formatCurrency(cashStore.currentCashBalance) }}) atingiu 
-                {{ cashStore.drawerLimitUsage }}% do teto configurado. É recomendável despachar uma sangria ao Caixa Central.
-              </p>
-            </div>
+      <!-- Alerta Amigável e Sóbrio de Teto de Gaveta -->
+      <div v-if="cashStore.isOverDrawerLimit" class="via-warning-box p-3 mb-4 rounded-xl d-flex align-items-center justify-content-between gap-3 shadow-xs">
+        <div class="d-flex align-items-center gap-3">
+          <div class="via-warning-icon d-flex align-items-center justify-content-center rounded-circle">
+            <i class="bi bi-shield-lock text-slate-800 fs-5"></i>
           </div>
-          <button @click="showBleedModal = true" class="btn btn-warning btn-sm fw-bold px-3 shadow-sm">
-            <i class="bi bi-box-arrow-up-right me-1"></i> Fazer Sangria Agora
-          </button>
+          <div>
+            <h6 class="mb-0 fw-bold font-headline" style="color: var(--via-navy);">Recomendação de Segurança: Teto de Gaveta Atingido</h6>
+            <p class="mb-0 text-muted small">
+              O saldo em dinheiro nesta gaveta é de <strong>{{ formatCurrency(cashStore.currentCashBalance) }}</strong> 
+              ({{ cashStore.drawerLimitUsage }}% do limite configurado). Recomendamos emitir uma sangria ao cofre central.
+            </p>
+          </div>
         </div>
+        <button @click="showBleedModal = true" class="via-btn via-btn--primary via-btn--sm flex-shrink-0">
+          <i class="bi bi-arrow-up-right me-1"></i> Fazer Sangria
+        </button>
       </div>
 
-      <!-- Header & Navegação em Abas -->
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+      <!-- Topbar / Cabeçalho da Página -->
+      <header class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom gap-3">
         <div>
-          <h2 class="fw-bold text-dark mb-1 font-headline d-flex align-items-center gap-2">
-            <i class="bi bi-cash-coin text-primary"></i> Caixa & Tesouraria Multi-Nível
-          </h2>
-          <p class="text-muted small mb-0">Gestão integrada de recebimentos de O.S, sessões de operadores e cofre central.</p>
+          <span class="text-muted small fw-bold text-uppercase tracking-wider">Financeiro & Tesouraria</span>
+          <h1 class="h3 fw-bold mb-0 font-headline" style="color: var(--via-navy);">Gestão de Caixas</h1>
         </div>
 
+        <!-- Navegação em Abas no Estilo Floating Pill VIA -->
         <div class="d-flex align-items-center gap-2">
-          <div class="btn-group bg-white p-1 rounded-pill shadow-sm border" role="group">
+          <div class="via-tab-container">
             <button
               @click="activeTab = 'session'"
-              :class="['btn btn-sm rounded-pill px-3 fw-medium', activeTab === 'session' ? 'btn-primary text-white' : 'btn-light text-secondary']"
+              :class="['via-tab-btn', activeTab === 'session' ? 'active' : '']"
             >
-              <i class="bi bi-wallet2 me-1"></i> Minha Sessão (Balcão)
+              <i class="bi bi-wallet2"></i> Minha Sessão
             </button>
             <button
               @click="activeTab = 'central'"
-              :class="['btn btn-sm rounded-pill px-3 fw-medium', activeTab === 'central' ? 'btn-primary text-white' : 'btn-light text-secondary']"
+              :class="['via-tab-btn', activeTab === 'central' ? 'active' : '']"
             >
-              <i class="bi bi-bank me-1"></i> Caixa Central (ADM)
-              <span v-if="cashStore.pendingTransfersToCentral.length > 0" class="badge bg-danger rounded-pill ms-1">
+              <i class="bi bi-bank"></i> Caixa Central
+              <span v-if="cashStore.pendingTransfersToCentral.length > 0" class="via-badge via-badge--warning ms-1" style="font-size: 0.65rem; padding: 1px 6px;">
                 {{ cashStore.pendingTransfersToCentral.length }}
               </span>
             </button>
             <button
               @click="activeTab = 'transfers'; loadTransfers();"
-              :class="['btn btn-sm rounded-pill px-3 fw-medium', activeTab === 'transfers' ? 'btn-primary text-white' : 'btn-light text-secondary']"
+              :class="['via-tab-btn', activeTab === 'transfers' ? 'active' : '']"
             >
-              <i class="bi bi-arrow-left-right me-1"></i> Transferências & Sangrias
+              <i class="bi bi-arrow-left-right"></i> Extrato de Sangrias
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
       <!-- ================= ABA 1: MINHA SESSÃO / OPERADOR ================= -->
       <section v-if="activeTab === 'session'">
         <!-- Caso 1: Caixa Fechado -->
-        <div v-if="!cashStore.isSessionOpen" class="card border-0 shadow-sm text-center py-5 px-4 rounded-4 bg-white">
-          <div class="mx-auto mb-3 p-4 bg-primary-subtle text-primary rounded-circle" style="width: 80px; height: 80px; display: grid; place-items: center;">
-            <i class="bi bi-lock-fill fs-1"></i>
+        <div v-if="!cashStore.isSessionOpen" class="via-card text-center py-5 px-4 mb-4">
+          <div class="empty-icon-box mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center">
+            <i class="bi bi-lock text-slate-500 fs-2"></i>
           </div>
-          <h4 class="fw-bold text-dark font-headline mb-2">Seu Caixa está Fechado</h4>
-          <p class="text-muted mx-auto mb-4" style="max-width: 480px;">
-            Para começar a receber pagamentos de Ordens de Serviço, emitir comprovantes e movimentar valores, abra sua sessão de turno informando o fundo de troco inicial.
+          <h4 class="fw-bold font-headline mb-1" style="color: var(--via-navy);">Caixa Fechado</h4>
+          <p class="text-muted mx-auto mb-4 small max-width-md">
+            Abra seu turno informando o ponto de atendimento e o valor do fundo de troco inicial para receber pagamentos de Ordens de Serviço.
           </p>
           <div>
-            <button @click="showOpenSessionModal = true" class="btn btn-primary px-4 py-2 rounded-pill shadow-sm fw-bold">
-              <i class="bi bi-unlock-fill me-1"></i> Abrir Meu Caixa Agora
+            <button @click="showOpenSessionModal = true" class="via-btn via-btn--primary">
+              <i class="bi bi-unlock me-1.5"></i> Abrir Meu Caixa
             </button>
           </div>
         </div>
@@ -483,118 +481,123 @@ const handleCreateRegister = async () => {
         <!-- Caso 2: Caixa Aberto -->
         <div v-else>
           <!-- Info Banner da Sessão Ativa -->
-          <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
-            <div class="card-body p-4">
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                <div class="d-flex align-items-center gap-3">
-                  <div class="p-3 bg-success-subtle text-success rounded-3">
-                    <i class="bi bi-shop fs-3"></i>
-                  </div>
-                  <div>
-                    <div class="d-flex align-items-center gap-2">
-                      <h5 class="fw-bold text-dark mb-0 font-headline">{{ cashStore.currentSession.cash_register?.name }}</h5>
-                      <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2">Aberto</span>
-                    </div>
-                    <small class="text-muted">
-                      Operador: <strong>{{ authStore.user?.name || 'Você' }}</strong> | Aberto em: {{ formatDateTime(cashStore.currentSession.opened_at) }}
-                    </small>
-                  </div>
+          <div class="via-card mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+              <div class="d-flex align-items-center gap-3">
+                <div class="station-icon-box rounded-lg d-flex align-items-center justify-content-center">
+                  <i class="bi bi-display fs-4" style="color: var(--via-navy);"></i>
                 </div>
-
-                <!-- Botões de Ação do Operador -->
-                <div class="d-flex flex-wrap gap-2">
-                  <button @click="showReceiveOsModal = true" class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm fw-bold">
-                    <i class="bi bi-receipt me-1"></i> Receber O.S (Split)
-                  </button>
-                  <button @click="showBleedModal = true" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-bold">
-                    <i class="bi bi-arrow-up-right-circle me-1"></i> Solicitar Sangria
-                  </button>
-                  <button @click="showPettyExpenseModal = true" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-                    <i class="bi bi-cash-stack me-1"></i> Despesa de Balcão
-                  </button>
-                  <button @click="showBlindCloseModal = true" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold">
-                    <i class="bi bi-lock me-1"></i> Fechamento Cego
-                  </button>
+                <div>
+                  <div class="d-flex align-items-center gap-2">
+                    <h5 class="fw-bold mb-0 font-headline" style="color: var(--via-navy);">{{ cashStore.currentSession.cash_register?.name }}</h5>
+                    <span class="via-badge via-badge--success">Turno Aberto</span>
+                  </div>
+                  <small class="text-muted d-block mt-0.5">
+                    Operador: <strong style="color: var(--via-navy);">{{ authStore.user?.name || 'Você' }}</strong> • Aberto às {{ formatDateTime(cashStore.currentSession.opened_at) }}
+                  </small>
                 </div>
               </div>
 
-              <!-- Cartões de Métricas Financeiras -->
-              <div class="row g-3">
-                <div class="col-md-3">
-                  <div class="p-3 rounded-3 bg-light border">
-                    <span class="text-muted small d-block">Saldo em Dinheiro (Gaveta)</span>
-                    <span class="fs-4 fw-bold text-success">{{ formatCurrency(cashStore.currentCashBalance) }}</span>
-                    <div class="progress mt-2" style="height: 6px;" title="Uso do limite de gaveta">
-                      <div
-                        class="progress-bar"
-                        :class="cashStore.isOverDrawerLimit ? 'bg-danger' : 'bg-success'"
-                        role="progressbar"
-                        :style="{ width: Math.min(100, cashStore.drawerLimitUsage) + '%' }"
-                      ></div>
-                    </div>
-                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">
-                      Teto: {{ formatCurrency(cashStore.currentSummary?.max_cash_limit) }} ({{ cashStore.drawerLimitUsage }}%)
-                    </small>
-                  </div>
-                </div>
+              <!-- Botões de Ação do Operador com Efeito VIA -->
+              <div class="d-flex flex-wrap gap-2">
+                <button @click="showReceiveOsModal = true" class="via-btn via-btn--primary via-btn--sm">
+                  <i class="bi bi-receipt me-1"></i> Receber O.S (Split)
+                </button>
+                <button @click="showBleedModal = true" class="via-btn via-btn--secondary via-btn--sm">
+                  <i class="bi bi-arrow-up-right me-1"></i> Solicitar Sangria
+                </button>
+                <button @click="showPettyExpenseModal = true" class="via-btn via-btn--outline via-btn--sm">
+                  <i class="bi bi-cash-stack me-1"></i> Despesa de Balcão
+                </button>
+                <button @click="showBlindCloseModal = true" class="via-btn via-btn--outline via-btn--sm">
+                  <i class="bi bi-lock me-1"></i> Fechamento Cego
+                </button>
+              </div>
+            </div>
 
-                <div class="col-md-3">
-                  <div class="p-3 rounded-3 bg-light border">
-                    <span class="text-muted small d-block">Fundo de Troco Inicial</span>
-                    <span class="fs-4 fw-bold text-dark">{{ formatCurrency(cashStore.currentSession.opening_balance) }}</span>
-                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Informado na abertura</small>
+            <!-- Cartões de Métricas Financeiras -->
+            <div class="row g-3">
+              <div class="col-md-3">
+                <div class="via-card via-card--hoverable p-3 h-100">
+                  <span class="text-muted small fw-medium d-block">Saldo em Dinheiro (Gaveta)</span>
+                  <span class="fs-4 fw-bold font-monospace d-block mt-1" style="color: var(--via-navy);">
+                    {{ formatCurrency(cashStore.currentCashBalance) }}
+                  </span>
+                  <div class="progress mt-2" style="height: 4px;">
+                    <div
+                      class="progress-bar"
+                      role="progressbar"
+                      :style="{ width: Math.min(100, cashStore.drawerLimitUsage) + '%', backgroundColor: 'var(--via-navy)' }"
+                    ></div>
                   </div>
+                  <small class="text-muted d-block mt-1 font-monospace" style="font-size: 0.7rem;">
+                    Teto: {{ formatCurrency(cashStore.currentSummary?.max_cash_limit) }} ({{ cashStore.drawerLimitUsage }}%)
+                  </small>
                 </div>
+              </div>
 
-                <div class="col-md-3">
-                  <div class="p-3 rounded-3 bg-light border">
-                    <span class="text-muted small d-block">Total de Entradas (Turno)</span>
-                    <span class="fs-4 fw-bold text-primary">{{ formatCurrency(cashStore.currentSummary?.total_inflows) }}</span>
-                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">
-                      {{ cashStore.currentSummary?.by_payment_method?.length || 0 }} formas de pagamento
-                    </small>
-                  </div>
+              <div class="col-md-3">
+                <div class="via-card via-card--hoverable p-3 h-100">
+                  <span class="text-muted small fw-medium d-block">Fundo de Troco Inicial</span>
+                  <span class="fs-4 fw-bold font-monospace d-block mt-1" style="color: var(--via-navy);">
+                    {{ formatCurrency(cashStore.currentSession.opening_balance) }}
+                  </span>
+                  <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Informado na abertura</small>
                 </div>
+              </div>
 
-                <div class="col-md-3">
-                  <div class="p-3 rounded-3 bg-light border">
-                    <span class="text-muted small d-block">Sangrias em Trânsito</span>
-                    <span class="fs-4 fw-bold text-warning">{{ formatCurrency(cashStore.pendingBleedsTotal) }}</span>
-                    <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Aguardando aceite do ADM</small>
-                  </div>
+              <div class="col-md-3">
+                <div class="via-card via-card--hoverable p-3 h-100">
+                  <span class="text-muted small fw-medium d-block">Total de Entradas (Turno)</span>
+                  <span class="fs-4 fw-bold font-monospace d-block mt-1" style="color: var(--via-navy);">
+                    {{ formatCurrency(cashStore.currentSummary?.total_inflows) }}
+                  </span>
+                  <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">
+                    {{ cashStore.currentSummary?.by_payment_method?.length || 0 }} meios de pagamento
+                  </small>
+                </div>
+              </div>
+
+              <div class="col-md-3">
+                <div class="via-card via-card--hoverable p-3 h-100">
+                  <span class="text-muted small fw-medium d-block">Sangrias em Trânsito</span>
+                  <span class="fs-4 fw-bold font-monospace d-block mt-1 text-slate-700">
+                    {{ formatCurrency(cashStore.pendingBleedsTotal) }}
+                  </span>
+                  <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">Aguardando aceite do ADM</small>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Tabela de Movimentações da Sessão -->
-          <div class="card border-0 shadow-sm rounded-4 bg-white">
-            <div class="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
-              <h6 class="fw-bold text-dark mb-0 font-headline d-flex align-items-center gap-2">
-                <i class="bi bi-list-columns text-primary"></i> Lançamentos Desta Sessão
+          <!-- Tabela de Movimentações da Sessão VIA Glass -->
+          <div class="via-card p-0 mb-4">
+            <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+              <h6 class="fw-bold mb-0 font-headline d-flex align-items-center gap-2" style="color: var(--via-navy);">
+                <i class="bi bi-list-nested text-muted"></i> Movimentações do Turno
               </h6>
-              <span class="badge bg-light text-secondary border">{{ cashStore.recentMovements.length }} registros</span>
+              <span class="via-badge via-badge--navy">{{ cashStore.recentMovements.length }} registros</span>
             </div>
             <div class="table-responsive">
               <table class="table table-hover align-middle mb-0">
-                <thead class="table-light small text-uppercase text-muted">
+                <thead class="small text-uppercase text-muted" style="background: rgba(10, 31, 59, 0.02);">
                   <tr>
-                    <th>Horário</th>
+                    <th class="ps-3">Horário</th>
                     <th>Tipo</th>
                     <th>Categoria</th>
                     <th>Descrição</th>
                     <th>Forma</th>
-                    <th class="text-end">Valor</th>
+                    <th class="text-end pe-3">Valor</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-if="cashStore.recentMovements.length === 0">
-                    <td colspan="6" class="text-center py-4 text-muted small">Nenhum movimento registrado nesta sessão até o momento.</td>
+                    <td colspan="6" class="text-center py-4 text-muted small">Nenhum lançamento registrado nesta sessão até o momento.</td>
                   </tr>
                   <tr v-for="m in cashStore.recentMovements" :key="m.id">
-                    <td class="font-monospace small">{{ formatDateTime(m.created_at) }}</td>
+                    <td class="ps-3 font-monospace small text-muted">{{ formatDateTime(m.created_at) }}</td>
                     <td>
-                      <span :class="['badge rounded-pill', m.type === 'inflow' ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger']">
+                      <span :class="['via-badge', m.type === 'inflow' ? 'via-badge--success' : 'via-badge--navy']">
                         {{ m.type === 'inflow' ? '+ Entrada' : '- Saída' }}
                       </span>
                     </td>
@@ -603,13 +606,13 @@ const handleCreateRegister = async () => {
                         {{ m.category }}
                       </span>
                     </td>
-                    <td class="small fw-medium">{{ m.description }}</td>
+                    <td class="small fw-medium" style="color: var(--via-navy);">{{ m.description }}</td>
                     <td>
-                      <span class="badge bg-secondary-subtle text-secondary small">
+                      <span class="badge bg-white text-secondary border small">
                         {{ m.payment_method?.name || 'Interno' }}
                       </span>
                     </td>
-                    <td :class="['text-end fw-bold font-monospace', m.type === 'inflow' ? 'text-success' : 'text-danger']">
+                    <td class="text-end pe-3 fw-bold font-monospace" style="color: var(--via-navy);">
                       {{ m.type === 'inflow' ? '+' : '-' }} {{ formatCurrency(m.amount) }}
                     </td>
                   </tr>
@@ -622,78 +625,78 @@ const handleCreateRegister = async () => {
 
       <!-- ================= ABA 2: CAIXA CENTRAL / TESOURARIA ================= -->
       <section v-if="activeTab === 'central'">
-        <!-- Status Geral do Cofre Central -->
+        <!-- Status Geral do Cofre Central (Card Dark VIA) -->
         <div class="row g-3 mb-4">
           <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-4 bg-primary text-white p-4 h-100">
-              <span class="text-white-50 text-uppercase fw-bold letter-spacing-xs small">Cofre Geral / Tesouraria</span>
-              <h2 class="fw-bold mb-1 font-headline mt-2">{{ formatCurrency(cashStore.centralSummary?.current_cash_balance || 0) }}</h2>
+            <div class="via-card via-card--dark p-4 h-100">
+              <span class="text-white-50 text-uppercase fw-semibold small tracking-wider">Cofre Geral / Tesouraria</span>
+              <h2 class="fw-bold mb-1 font-headline mt-2 text-white">{{ formatCurrency(cashStore.centralSummary?.current_cash_balance || 0) }}</h2>
               <small class="text-white-50">Disponível no Caixa Central da Empresa</small>
             </div>
           </div>
           <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-4 bg-white p-4 h-100">
-              <span class="text-muted text-uppercase fw-bold small">Sangrias Aguardando Aceite</span>
-              <h2 class="fw-bold mb-1 text-warning font-headline mt-2">{{ cashStore.pendingTransfersToCentral.length }}</h2>
-              <small class="text-muted">Envelopes físicos em conferência com o ADM</small>
+            <div class="via-card via-card--hoverable p-4 h-100">
+              <span class="text-muted text-uppercase fw-semibold small tracking-wider">Sangrias em Custódia</span>
+              <h2 class="fw-bold mb-1 font-headline mt-2" style="color: var(--via-navy);">{{ cashStore.pendingTransfersToCentral.length }}</h2>
+              <small class="text-muted">Malotes físicos aguardando conferência do ADM</small>
             </div>
           </div>
           <div class="col-md-4">
-            <div class="card border-0 shadow-sm rounded-4 bg-white p-4 h-100 d-flex flex-column justify-content-between">
+            <div class="via-card via-card--hoverable p-4 h-100 d-flex flex-column justify-content-between">
               <div>
-                <span class="text-muted text-uppercase fw-bold small">Pontos de Caixa Cadastrados</span>
-                <h2 class="fw-bold mb-1 text-dark font-headline mt-2">{{ cashStore.registers.length }}</h2>
+                <span class="text-muted text-uppercase fw-semibold small tracking-wider">Pontos de Caixa Ativos</span>
+                <h2 class="fw-bold mb-1 font-headline mt-2" style="color: var(--via-navy);">{{ cashStore.registers.length }}</h2>
               </div>
-              <button @click="showNewRegisterModal = true" class="btn btn-outline-primary btn-sm rounded-pill fw-bold">
-                <i class="bi bi-plus-circle me-1"></i> Novo Ponto de Caixa
+              <button @click="showNewRegisterModal = true" class="via-btn via-btn--outline via-btn--sm mt-2">
+                <i class="bi bi-plus-lg me-1"></i> Novo Ponto de Caixa
               </button>
             </div>
           </div>
         </div>
 
         <!-- Fila de Sangrias Pendentes (Duplo Aceite do ADM) -->
-        <div class="card border-0 shadow-sm rounded-4 bg-white mb-4">
-          <div class="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
+        <div class="via-card p-0 mb-4">
+          <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-inbox-fill text-warning fs-5"></i>
-              <h6 class="fw-bold text-dark mb-0 font-headline">Fila de Sangrias Pendentes de Aceite (Duplo Aceite)</h6>
+              <i class="bi bi-box-seam text-slate-700 fs-5"></i>
+              <h6 class="fw-bold mb-0 font-headline" style="color: var(--via-navy);">Fila de Sangrias para Conferência (Duplo Aceite)</h6>
             </div>
-            <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill">
-              {{ cashStore.pendingTransfersToCentral.length }} pendentes
+            <span class="via-badge via-badge--warning">
+              {{ cashStore.pendingTransfersToCentral.length }} aguardando
             </span>
           </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-              <thead class="table-light small text-uppercase text-muted">
+              <thead class="small text-uppercase text-muted" style="background: rgba(10, 31, 59, 0.02);">
                 <tr>
-                  <th>Protocolo</th>
+                  <th class="ps-3">Protocolo</th>
                   <th>Origem (Operador)</th>
                   <th>Horário</th>
-                  <th>Notas / Envelope</th>
-                  <th>Valor</th>
-                  <th class="text-end">Ações de Conferência</th>
+                  <th>Observações</th>
+                  <th>Valor Físico</th>
+                  <th class="text-end pe-3">Ações de Conferência</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-if="cashStore.pendingTransfersToCentral.length === 0">
-                  <td colspan="6" class="text-center py-4 text-muted small">Nenhuma sangria pendente de aceite no momento.</td>
+                  <td colspan="6" class="text-center py-4 text-muted small">Nenhuma sangria pendente de conferência no momento.</td>
                 </tr>
                 <tr v-for="t in cashStore.pendingTransfersToCentral" :key="t.id">
-                  <td>
+                  <td class="ps-3">
                     <span class="badge bg-dark font-monospace">{{ t.protocol_number }}</span>
                   </td>
                   <td>
-                    <strong>{{ t.source_session?.user?.name || 'Operador' }}</strong>
+                    <strong style="color: var(--via-navy);">{{ t.source_session?.user?.name || 'Operador' }}</strong>
                     <small class="text-muted d-block">{{ t.source_session?.cash_register?.name }}</small>
                   </td>
-                  <td class="font-monospace small">{{ formatDateTime(t.requested_at) }}</td>
+                  <td class="font-monospace small text-muted">{{ formatDateTime(t.requested_at) }}</td>
                   <td class="small text-muted">{{ t.notes || 'Envelope padrão' }}</td>
-                  <td class="fw-bold text-success font-monospace fs-6">{{ formatCurrency(t.amount) }}</td>
-                  <td class="text-end">
-                    <button @click="handleAcceptTransfer(t.id)" class="btn btn-success btn-sm rounded-pill px-3 me-2 fw-bold shadow-sm">
-                      <i class="bi bi-check-lg me-1"></i> Confirmar & Receber
+                  <td class="fw-bold font-monospace fs-6" style="color: var(--via-navy);">{{ formatCurrency(t.amount) }}</td>
+                  <td class="text-end pe-3">
+                    <button @click="handleAcceptTransfer(t.id)" class="via-btn via-btn--primary via-btn--sm me-2">
+                      <i class="bi bi-check-lg me-1"></i> Confirmar & Aceitar
                     </button>
-                    <button @click="openRejectModal(t.id)" class="btn btn-outline-danger btn-sm rounded-pill px-2">
+                    <button @click="openRejectModal(t.id)" class="via-btn via-btn--outline via-btn--sm">
                       <i class="bi bi-x-lg"></i> Recusar
                     </button>
                   </td>
@@ -703,36 +706,32 @@ const handleCreateRegister = async () => {
           </div>
         </div>
 
-        <!-- Monitor de Caixas / Gavetas em Tempo Real -->
-        <div class="card border-0 shadow-sm rounded-4 bg-white">
-          <div class="card-header bg-white border-bottom p-3">
-            <h6 class="fw-bold text-dark mb-0 font-headline d-flex align-items-center gap-2">
-              <i class="bi bi-tv text-primary"></i> Monitor de Gavetas Operacionais em Tempo Real
-            </h6>
-          </div>
-          <div class="p-3">
-            <div class="row g-3">
-              <div v-for="reg in cashStore.registers" :key="reg.id" class="col-md-4">
-                <div class="p-3 rounded-4 border bg-light h-100 position-relative">
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="badge bg-white text-dark border">{{ reg.type_label }}</span>
-                    <span :class="['badge rounded-pill', reg.active_session ? 'bg-success text-white' : 'bg-secondary text-white']">
-                      {{ reg.active_session ? 'Em Turno' : 'Fechado' }}
-                    </span>
-                  </div>
-                  <h6 class="fw-bold text-dark mb-1 font-headline">{{ reg.name }}</h6>
-                  <div v-if="reg.active_session" class="mt-2">
-                    <small class="text-muted d-block">Operador: <strong>{{ reg.active_session.operator?.name }}</strong></small>
-                    <span class="fs-5 fw-bold text-success d-block mt-1 font-monospace">
-                      {{ formatCurrency(reg.active_session.current_cash_balance) }}
-                    </span>
-                    <small class="text-muted d-block" style="font-size: 0.7rem;">
-                      Aberto às {{ formatDateTime(reg.active_session.opened_at) }}
-                    </small>
-                  </div>
-                  <div v-else class="text-muted small mt-3 py-2">
-                    Nenhum operador com caixa aberto.
-                  </div>
+        <!-- Monitor de Gavetas Operacionais em Tempo Real -->
+        <div class="via-card p-4">
+          <h6 class="fw-bold mb-3 font-headline d-flex align-items-center gap-2" style="color: var(--via-navy);">
+            <i class="bi bi-speedometer2 text-muted"></i> Monitor de Gavetas em Tempo Real
+          </h6>
+          <div class="row g-3">
+            <div v-for="reg in cashStore.registers" :key="reg.id" class="col-md-4">
+              <div class="via-card via-card--hoverable p-3 h-100">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="via-badge via-badge--navy">{{ reg.type_label }}</span>
+                  <span :class="['via-badge', reg.active_session ? 'via-badge--success' : 'via-badge--navy']">
+                    {{ reg.active_session ? 'Em Turno' : 'Fechado' }}
+                  </span>
+                </div>
+                <h6 class="fw-bold mb-1 font-headline" style="color: var(--via-navy);">{{ reg.name }}</h6>
+                <div v-if="reg.active_session" class="mt-2">
+                  <small class="text-muted d-block">Operador: <strong style="color: var(--via-navy);">{{ reg.active_session.operator?.name }}</strong></small>
+                  <span class="fs-5 fw-bold d-block mt-1 font-monospace" style="color: var(--via-navy);">
+                    {{ formatCurrency(reg.active_session.current_cash_balance) }}
+                  </span>
+                  <small class="text-muted d-block" style="font-size: 0.7rem;">
+                    Aberto às {{ formatDateTime(reg.active_session.opened_at) }}
+                  </small>
+                </div>
+                <div v-else class="text-muted small mt-3 py-2">
+                  Nenhum operador com caixa aberto.
                 </div>
               </div>
             </div>
@@ -742,10 +741,10 @@ const handleCreateRegister = async () => {
 
       <!-- ================= ABA 3: HISTÓRICO DE TRANSFERÊNCIAS ================= -->
       <section v-if="activeTab === 'transfers'">
-        <div class="card border-0 shadow-sm rounded-4 bg-white">
-          <div class="card-header bg-white border-bottom p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <h6 class="fw-bold text-dark mb-0 font-headline d-flex align-items-center gap-2">
-              <i class="bi bi-journal-text text-primary"></i> Extrato de Sangrias e Transferências
+        <div class="via-card p-0 mb-4">
+          <div class="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h6 class="fw-bold mb-0 font-headline d-flex align-items-center gap-2" style="color: var(--via-navy);">
+              <i class="bi bi-journal-text text-muted"></i> Extrato de Sangrias e Transferências
             </h6>
             <div class="d-flex gap-2">
               <select v-model="filterTransferStatus" @change="loadTransfers" class="form-select form-select-sm rounded-pill" style="width: 180px;">
@@ -758,15 +757,15 @@ const handleCreateRegister = async () => {
           </div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-              <thead class="table-light small text-uppercase text-muted">
+              <thead class="small text-uppercase text-muted" style="background: rgba(10, 31, 59, 0.02);">
                 <tr>
-                  <th>Protocolo</th>
+                  <th class="ps-3">Protocolo</th>
                   <th>Tipo</th>
                   <th>Origem</th>
                   <th>Destino</th>
                   <th>Valor</th>
                   <th>Data Solicitação</th>
-                  <th>Status</th>
+                  <th class="pe-3">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -774,19 +773,19 @@ const handleCreateRegister = async () => {
                   <td colspan="7" class="text-center py-4 text-muted small">Nenhuma transferência encontrada.</td>
                 </tr>
                 <tr v-for="t in transfersList" :key="t.id">
-                  <td>
+                  <td class="ps-3">
                     <span class="badge bg-dark font-monospace">{{ t.protocol_number }}</span>
                   </td>
                   <td>
                     <span class="badge bg-light text-dark border">{{ t.transfer_type }}</span>
                   </td>
-                  <td class="small">{{ t.source_session?.cash_register?.name || '-' }}</td>
-                  <td class="small">{{ t.destination_session?.cash_register?.name || '-' }}</td>
-                  <td class="fw-bold font-monospace text-dark">{{ formatCurrency(t.amount) }}</td>
-                  <td class="font-monospace small">{{ formatDateTime(t.requested_at) }}</td>
-                  <td>
-                    <span v-if="t.status === 'accepted'" class="badge bg-success-subtle text-success rounded-pill">Aceito</span>
-                    <span v-else-if="t.status === 'pending'" class="badge bg-warning-subtle text-warning rounded-pill">Pendente</span>
+                  <td class="small" style="color: var(--via-navy);">{{ t.source_session?.cash_register?.name || '-' }}</td>
+                  <td class="small" style="color: var(--via-navy);">{{ t.destination_session?.cash_register?.name || '-' }}</td>
+                  <td class="fw-bold font-monospace" style="color: var(--via-navy);">{{ formatCurrency(t.amount) }}</td>
+                  <td class="font-monospace small text-muted">{{ formatDateTime(t.requested_at) }}</td>
+                  <td class="pe-3">
+                    <span v-if="t.status === 'accepted'" class="via-badge via-badge--success">Aceito</span>
+                    <span v-else-if="t.status === 'pending'" class="via-badge via-badge--warning">Pendente</span>
                     <span v-else-if="t.status === 'rejected'" class="badge bg-danger-subtle text-danger rounded-pill">Rejeitado</span>
                     <span v-else class="badge bg-secondary rounded-pill">{{ t.status }}</span>
                   </td>
@@ -797,38 +796,38 @@ const handleCreateRegister = async () => {
         </div>
       </section>
 
-      <!-- ================= MODAIS ================= -->
+      <!-- ================= MODAIS VIA DESIGN ================= -->
 
       <!-- 1. Modal Abrir Caixa -->
       <div v-if="showOpenSessionModal" class="modal-backdrop fade show"></div>
       <div v-if="showOpenSessionModal" class="modal fade show d-block" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
-              <h5 class="modal-title fw-bold font-headline"><i class="bi bi-unlock-fill text-primary me-2"></i>Abertura de Caixa</h5>
+          <div class="modal-content via-modal-content">
+            <div class="modal-header border-bottom pb-3">
+              <h5 class="modal-title fw-bold font-headline" style="color: var(--via-navy);"><i class="bi bi-unlock text-muted me-2"></i>Abertura de Caixa</h5>
               <button type="button" class="btn-close" @click="showOpenSessionModal = false"></button>
             </div>
             <div class="modal-body p-4">
               <div class="mb-3">
-                <label class="form-label small fw-bold">Ponto de Atendimento / Guichê</label>
-                <select v-model="openForm.cash_register_id" class="form-select rounded-3">
+                <label class="form-label small fw-semibold text-muted">Ponto de Atendimento / Guichê</label>
+                <select v-model="openForm.cash_register_id" class="form-select rounded-lg">
                   <option v-for="r in cashStore.registers.filter(r => r.is_active)" :key="r.id" :value="r.id">
                     {{ r.name }} {{ r.is_central ? '(Cofre Central)' : '' }}
                   </option>
                 </select>
               </div>
               <div class="mb-3">
-                <label class="form-label small fw-bold">Fundo de Troco Inicial (R$)</label>
+                <label class="form-label small fw-semibold text-muted">Fundo de Troco Inicial (R$)</label>
                 <div class="input-group">
-                  <span class="input-group-text bg-light">R$</span>
+                  <span class="input-group-text bg-light text-muted">R$</span>
                   <input v-model.number="openForm.opening_balance" type="number" step="0.01" min="0" class="form-control" placeholder="0,00" />
                 </div>
-                <small class="text-muted">Valor em dinheiro colocado na gaveta para iniciar as operações.</small>
+                <small class="text-muted mt-1 d-block">Valor em dinheiro colocado na gaveta para iniciar as operações.</small>
               </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-light rounded-pill px-3" @click="showOpenSessionModal = false">Cancelar</button>
-              <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" @click="handleOpenSession" :disabled="loading">
+            <div class="modal-footer border-top pt-3">
+              <button type="button" class="via-btn via-btn--secondary" @click="showOpenSessionModal = false">Cancelar</button>
+              <button type="button" class="via-btn via-btn--primary" @click="handleOpenSession" :disabled="loading">
                 Confirmar Abertura
               </button>
             </div>
@@ -840,31 +839,31 @@ const handleCreateRegister = async () => {
       <div v-if="showBleedModal" class="modal-backdrop fade show"></div>
       <div v-if="showBleedModal" class="modal fade show d-block" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
-              <h5 class="modal-title fw-bold font-headline text-warning"><i class="bi bi-arrow-up-right-circle-fill me-2"></i>Solicitar Sangria</h5>
+          <div class="modal-content via-modal-content">
+            <div class="modal-header border-bottom pb-3">
+              <h5 class="modal-title fw-bold font-headline" style="color: var(--via-navy);"><i class="bi bi-arrow-up-right text-muted me-2"></i>Solicitar Sangria</h5>
               <button type="button" class="btn-close" @click="showBleedModal = false"></button>
             </div>
             <div class="modal-body p-4">
-              <div class="p-3 bg-light rounded-3 mb-3 border">
+              <div class="via-card p-3 mb-3">
                 <span class="text-muted small d-block">Saldo Disponível em Gaveta</span>
-                <span class="fs-5 fw-bold text-success">{{ formatCurrency(cashStore.currentCashBalance) }}</span>
+                <span class="fs-5 fw-bold font-monospace" style="color: var(--via-navy);">{{ formatCurrency(cashStore.currentCashBalance) }}</span>
               </div>
               <div class="mb-3">
-                <label class="form-label small fw-bold">Valor da Sangria (R$)</label>
+                <label class="form-label small fw-semibold text-muted">Valor da Sangria (R$)</label>
                 <div class="input-group">
-                  <span class="input-group-text bg-light">R$</span>
+                  <span class="input-group-text bg-light text-muted">R$</span>
                   <input v-model.number="bleedForm.amount" type="number" step="0.01" :max="cashStore.currentCashBalance" class="form-control" placeholder="0,00" />
                 </div>
               </div>
               <div class="mb-3">
-                <label class="form-label small fw-bold">Observações / Número do Envelope</label>
-                <input v-model="bleedForm.notes" type="text" class="form-control" placeholder="Ex: Envelope lacrado 102" />
+                <label class="form-label small fw-semibold text-muted">Observações / Número do Envelope</label>
+                <input v-model="bleedForm.notes" type="text" class="form-control rounded-lg" placeholder="Ex: Malote lacrado 102" />
               </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-light rounded-pill px-3" @click="showBleedModal = false">Cancelar</button>
-              <button type="button" class="btn btn-warning rounded-pill px-4 fw-bold shadow-sm" @click="handleRequestBleed" :disabled="loading">
+            <div class="modal-footer border-top pt-3">
+              <button type="button" class="via-btn via-btn--secondary" @click="showBleedModal = false">Cancelar</button>
+              <button type="button" class="via-btn via-btn--primary" @click="handleRequestBleed" :disabled="loading">
                 Emitir Sangria
               </button>
             </div>
@@ -876,10 +875,10 @@ const handleCreateRegister = async () => {
       <div v-if="showBlindCloseModal" class="modal-backdrop fade show"></div>
       <div v-if="showBlindCloseModal" class="modal fade show d-block" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
+          <div class="modal-content via-modal-content">
+            <div class="modal-header border-bottom pb-3">
               <div>
-                <h5 class="modal-title fw-bold font-headline text-danger"><i class="bi bi-lock-fill me-2"></i>Fechamento Cego de Caixa</h5>
+                <h5 class="modal-title fw-bold font-headline" style="color: var(--via-navy);"><i class="bi bi-lock text-muted me-2"></i>Fechamento Cego de Caixa</h5>
                 <small class="text-muted">Conte as cédulas e moedas físicas na gaveta. O sistema fará a apuração automática da quebra/sobra.</small>
               </div>
               <button type="button" class="btn-close" @click="showBlindCloseModal = false"></button>
@@ -887,29 +886,29 @@ const handleCreateRegister = async () => {
             <div class="modal-body p-4">
               <div class="row g-2 mb-3">
                 <div v-for="d in denominations" :key="d.denomination" class="col-md-4">
-                  <div class="p-2 border rounded-3 bg-light d-flex align-items-center justify-content-between">
+                  <div class="p-2 border rounded-lg bg-light d-flex align-items-center justify-content-between">
                     <div>
-                      <span class="fw-bold small d-block">{{ d.label }}</span>
-                      <small class="text-muted">{{ formatCurrency(d.denomination * (d.quantity || 0)) }}</small>
+                      <span class="fw-semibold small d-block" style="color: var(--via-navy);">{{ d.label }}</span>
+                      <small class="text-muted font-monospace">{{ formatCurrency(d.denomination * (d.quantity || 0)) }}</small>
                     </div>
-                    <input v-model.number="d.quantity" type="number" min="0" class="form-control form-control-sm text-center" style="width: 70px;" placeholder="0" />
+                    <input v-model.number="d.quantity" type="number" min="0" class="form-control form-control-sm text-center font-monospace" style="width: 70px;" placeholder="0" />
                   </div>
                 </div>
               </div>
 
-              <div class="p-3 bg-primary-subtle text-primary rounded-3 d-flex align-items-center justify-content-between mb-3">
-                <span class="fw-bold">Total Físico Contado:</span>
-                <span class="fs-4 fw-bold font-monospace">{{ formatCurrency(calculatedReportedBalance) }}</span>
+              <div class="p-3 bg-light rounded-lg d-flex align-items-center justify-content-between mb-3 border">
+                <span class="fw-semibold text-muted">Total Físico Declarado:</span>
+                <span class="fs-4 fw-bold font-monospace" style="color: var(--via-navy);">{{ formatCurrency(calculatedReportedBalance) }}</span>
               </div>
 
               <div class="mb-3">
-                <label class="form-label small fw-bold">Observações do Fechamento</label>
-                <textarea v-model="blindCloseNotes" class="form-control" rows="2" placeholder="Ex: Troco repassado normalmente..."></textarea>
+                <label class="form-label small fw-semibold text-muted">Observações do Encerramento</label>
+                <textarea v-model="blindCloseNotes" class="form-control rounded-lg" rows="2" placeholder="Observações opcionais..."></textarea>
               </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-light rounded-pill px-3" @click="showBlindCloseModal = false">Voltar</button>
-              <button type="button" class="btn btn-danger rounded-pill px-4 fw-bold shadow-sm" @click="handleBlindClose" :disabled="loading">
+            <div class="modal-footer border-top pt-3">
+              <button type="button" class="via-btn via-btn--secondary" @click="showBlindCloseModal = false">Voltar</button>
+              <button type="button" class="via-btn via-btn--primary" @click="handleBlindClose" :disabled="loading">
                 Encerrar Turno Definitivamente
               </button>
             </div>
@@ -921,26 +920,26 @@ const handleCreateRegister = async () => {
       <div v-if="showReceiveOsModal" class="modal-backdrop fade show"></div>
       <div v-if="showReceiveOsModal" class="modal fade show d-block" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
-              <h5 class="modal-title fw-bold font-headline"><i class="bi bi-receipt-cutoff text-primary me-2"></i>Recebimento de O.S (Split Multi-Meios)</h5>
+          <div class="modal-content via-modal-content">
+            <div class="modal-header border-bottom pb-3">
+              <h5 class="modal-title fw-bold font-headline" style="color: var(--via-navy);"><i class="bi bi-receipt text-muted me-2"></i>Recebimento de O.S (Split Multi-Meios)</h5>
               <button type="button" class="btn-close" @click="showReceiveOsModal = false"></button>
             </div>
             <div class="modal-body p-4">
               <div class="mb-3">
-                <label class="form-label small fw-bold">Selecione a Ordem de Serviço</label>
-                <select v-model="receiveOsForm.order_id" @change="onSelectOrder" class="form-select rounded-3">
-                  <option value="">Selecione uma O.S pendente de pagamento...</option>
+                <label class="form-label small fw-semibold text-muted">Selecione a Ordem de Serviço</label>
+                <select v-model="receiveOsForm.order_id" @change="onSelectOrder" class="form-select rounded-lg">
+                  <option value="">Selecione uma O.S pendente...</option>
                   <option v-for="ord in ordersList" :key="ord.id" :value="ord.id">
                     O.S #{{ ord.reference_number || ord.id.substring(0,8) }} - {{ ord.customer?.name || 'Cliente' }} (Total: {{ formatCurrency(ord.approved_amount || ord.estimated_cost) }})
                   </option>
                 </select>
               </div>
 
-              <div v-if="receiveOsForm.selectedOrder" class="p-3 bg-light rounded-3 border mb-3">
+              <div v-if="receiveOsForm.selectedOrder" class="via-card p-3 mb-3">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="small text-muted">Valor Total da O.S:</span>
-                  <span class="fw-bold fs-5 text-primary">
+                  <span class="fw-bold fs-5 font-monospace" style="color: var(--via-navy);">
                     {{ formatCurrency(receiveOsForm.selectedOrder.approved_amount || receiveOsForm.selectedOrder.estimated_cost) }}
                   </span>
                 </div>
@@ -949,15 +948,15 @@ const handleCreateRegister = async () => {
               <!-- Lista de Formas de Pagamento (Split) -->
               <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                  <span class="small fw-bold">Formas de Pagamento Utilizadas</span>
-                  <button @click="addSplitRow" type="button" class="btn btn-outline-primary btn-sm rounded-pill py-0 px-2">
+                  <span class="small fw-semibold text-muted">Divisão dos Pagamentos</span>
+                  <button @click="addSplitRow" type="button" class="via-btn via-btn--outline via-btn--sm py-1 px-2">
                     <i class="bi bi-plus"></i> Adicionar Meio
                   </button>
                 </div>
 
                 <div v-for="(split, idx) in receiveOsForm.splits" :key="idx" class="row g-2 align-items-center mb-2">
                   <div class="col-md-5">
-                    <select v-model="split.payment_method_id" class="form-select form-select-sm">
+                    <select v-model="split.payment_method_id" class="form-select form-select-sm rounded-md">
                       <option v-for="pm in paymentMethodsList" :key="pm.id" :value="pm.id">
                         {{ pm.name }}
                       </option>
@@ -965,21 +964,21 @@ const handleCreateRegister = async () => {
                   </div>
                   <div class="col-md-5">
                     <div class="input-group input-group-sm">
-                      <span class="input-group-text">R$</span>
-                      <input v-model.number="split.amount" type="number" step="0.01" class="form-control" placeholder="0,00" />
+                      <span class="input-group-text bg-light text-muted">R$</span>
+                      <input v-model.number="split.amount" type="number" step="0.01" class="form-control font-monospace" placeholder="0,00" />
                     </div>
                   </div>
                   <div class="col-md-2 text-end">
-                    <button @click="removeSplitRow(idx)" type="button" class="btn btn-outline-danger btn-sm rounded-circle p-1" :disabled="receiveOsForm.splits.length === 1">
+                    <button @click="removeSplitRow(idx)" type="button" class="btn btn-outline-secondary btn-sm rounded-circle p-1" :disabled="receiveOsForm.splits.length === 1">
                       <i class="bi bi-trash"></i>
                     </button>
                   </div>
                 </div>
               </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-light rounded-pill px-3" @click="showReceiveOsModal = false">Cancelar</button>
-              <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" @click="handleReceiveOs" :disabled="loading">
+            <div class="modal-footer border-top pt-3">
+              <button type="button" class="via-btn via-btn--secondary" @click="showReceiveOsModal = false">Cancelar</button>
+              <button type="button" class="via-btn via-btn--primary" @click="handleReceiveOs" :disabled="loading">
                 Confirmar Recebimento
               </button>
             </div>
@@ -991,31 +990,31 @@ const handleCreateRegister = async () => {
       <div v-if="showPettyExpenseModal" class="modal-backdrop fade show"></div>
       <div v-if="showPettyExpenseModal" class="modal fade show d-block" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
-              <h5 class="modal-title fw-bold font-headline"><i class="bi bi-cash-stack text-secondary me-2"></i>Despesa Miúda de Balcão</h5>
+          <div class="modal-content via-modal-content">
+            <div class="modal-header border-bottom pb-3">
+              <h5 class="modal-title fw-bold font-headline" style="color: var(--via-navy);"><i class="bi bi-cash-stack text-muted me-2"></i>Despesa Miúda de Balcão</h5>
               <button type="button" class="btn-close" @click="showPettyExpenseModal = false"></button>
             </div>
             <div class="modal-body p-4">
               <div class="mb-3">
-                <label class="form-label small fw-bold">Valor da Despesa (R$)</label>
+                <label class="form-label small fw-semibold text-muted">Valor da Despesa (R$)</label>
                 <div class="input-group">
-                  <span class="input-group-text bg-light">R$</span>
-                  <input v-model.number="pettyExpenseForm.amount" type="number" step="0.01" class="form-control" placeholder="0,00" />
+                  <span class="input-group-text bg-light text-muted">R$</span>
+                  <input v-model.number="pettyExpenseForm.amount" type="number" step="0.01" class="form-control font-monospace" placeholder="0,00" />
                 </div>
               </div>
               <div class="mb-3">
-                <label class="form-label small fw-bold">Descrição / Finalidade</label>
-                <input v-model="pettyExpenseForm.description" type="text" class="form-control" placeholder="Ex: Compra de café / Entrega motoboy" />
+                <label class="form-label small fw-semibold text-muted">Descrição / Motivo</label>
+                <input v-model="pettyExpenseForm.description" type="text" class="form-control rounded-lg" placeholder="Ex: Café / Entrega motoboy" />
               </div>
               <div class="mb-3">
-                <label class="form-label small fw-bold">Número do Comprovante / Cupom</label>
-                <input v-model="pettyExpenseForm.receipt_number" type="text" class="form-control" placeholder="Opcional" />
+                <label class="form-label small fw-semibold text-muted">Número do Comprovante / Cupom</label>
+                <input v-model="pettyExpenseForm.receipt_number" type="text" class="form-control rounded-lg" placeholder="Opcional" />
               </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-light rounded-pill px-3" @click="showPettyExpenseModal = false">Cancelar</button>
-              <button type="button" class="btn btn-secondary rounded-pill px-4 fw-bold" @click="handlePettyExpense" :disabled="loading">
+            <div class="modal-footer border-top pt-3">
+              <button type="button" class="via-btn via-btn--secondary" @click="showPettyExpenseModal = false">Cancelar</button>
+              <button type="button" class="via-btn via-btn--primary" @click="handlePettyExpense" :disabled="loading">
                 Registrar Saída
               </button>
             </div>
@@ -1027,18 +1026,18 @@ const handleCreateRegister = async () => {
       <div v-if="showRejectModal" class="modal-backdrop fade show"></div>
       <div v-if="showRejectModal" class="modal fade show d-block" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
-              <h5 class="modal-title fw-bold font-headline text-danger"><i class="bi bi-x-circle-fill me-2"></i>Recusar / Contestar Sangria</h5>
+          <div class="modal-content via-modal-content">
+            <div class="modal-header border-bottom pb-3">
+              <h5 class="modal-title fw-bold font-headline" style="color: var(--via-navy);"><i class="bi bi-x-circle text-muted me-2"></i>Contestar Sangria</h5>
               <button type="button" class="btn-close" @click="showRejectModal = false"></button>
             </div>
             <div class="modal-body p-4">
-              <label class="form-label small fw-bold">Motivo da Recusa / Divergência Física</label>
-              <textarea v-model="rejectionReason" class="form-control" rows="3" placeholder="Ex: O envelope continha R$ 700 e não R$ 800 conforme solicitado..."></textarea>
+              <label class="form-label small fw-semibold text-muted">Motivo da Recusa / Divergência Física</label>
+              <textarea v-model="rejectionReason" class="form-control rounded-lg" rows="3" placeholder="Ex: O envelope continha R$ 700 e não R$ 800 conforme solicitado..."></textarea>
             </div>
-            <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-light rounded-pill px-3" @click="showRejectModal = false">Cancelar</button>
-              <button type="button" class="btn btn-danger rounded-pill px-4 fw-bold" @click="handleConfirmReject" :disabled="loading">
+            <div class="modal-footer border-top pt-3">
+              <button type="button" class="via-btn via-btn--secondary" @click="showRejectModal = false">Cancelar</button>
+              <button type="button" class="via-btn via-btn--danger" @click="handleConfirmReject" :disabled="loading">
                 Confirmar Recusa
               </button>
             </div>
@@ -1050,47 +1049,95 @@ const handleCreateRegister = async () => {
       <div v-if="showNewRegisterModal" class="modal-backdrop fade show"></div>
       <div v-if="showNewRegisterModal" class="modal fade show d-block" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content border-0 rounded-4 shadow">
-            <div class="modal-header border-0 pb-0">
-              <h5 class="modal-title fw-bold font-headline"><i class="bi bi-plus-circle-fill text-primary me-2"></i>Novo Ponto de Caixa</h5>
+          <div class="modal-content via-modal-content">
+            <div class="modal-header border-bottom pb-3">
+              <h5 class="modal-title fw-bold font-headline" style="color: var(--via-navy);"><i class="bi bi-plus-lg text-muted me-2"></i>Novo Ponto de Caixa</h5>
               <button type="button" class="btn-close" @click="showNewRegisterModal = false"></button>
             </div>
             <div class="modal-body p-4">
               <div class="mb-3">
-                <label class="form-label small fw-bold">Nome do Caixa</label>
-                <input v-model="newRegisterForm.name" type="text" class="form-control" placeholder="Ex: Guichê 2 - Peças" />
+                <label class="form-label small fw-semibold text-muted">Nome do Caixa</label>
+                <input v-model="newRegisterForm.name" type="text" class="form-control rounded-lg" placeholder="Ex: Guichê 2 - Peças" />
               </div>
               <div class="mb-3">
-                <label class="form-label small fw-bold">Tipo</label>
-                <select v-model="newRegisterForm.type" class="form-select">
+                <label class="form-label small fw-semibold text-muted">Tipo</label>
+                <select v-model="newRegisterForm.type" class="form-select rounded-lg">
                   <option value="user_station">Ponto de Atendimento / Guichê</option>
                   <option value="central">Caixa Central / Cofre</option>
                   <option value="mobile">Ponto Móvel / Pátio</option>
                 </select>
               </div>
               <div class="mb-3">
-                <label class="form-label small fw-bold">Teto de Gaveta para Alerta de Sangria (R$)</label>
-                <input v-model.number="newRegisterForm.max_cash_limit" type="number" class="form-control" placeholder="2000" />
+                <label class="form-label small fw-semibold text-muted">Teto de Gaveta para Alerta de Sangria (R$)</label>
+                <input v-model.number="newRegisterForm.max_cash_limit" type="number" class="form-control rounded-lg" placeholder="2000" />
               </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-              <button type="button" class="btn btn-light rounded-pill px-3" @click="showNewRegisterModal = false">Cancelar</button>
-              <button type="button" class="btn btn-primary rounded-pill px-4 fw-bold" @click="handleCreateRegister" :disabled="loading">
+            <div class="modal-footer border-top pt-3">
+              <button type="button" class="via-btn via-btn--secondary" @click="showNewRegisterModal = false">Cancelar</button>
+              <button type="button" class="via-btn via-btn--primary" @click="handleCreateRegister" :disabled="loading">
                 Salvar Caixa
               </button>
             </div>
           </div>
         </div>
       </div>
-    </main>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.letter-spacing-xs {
+.app-bg {
+  background-color: var(--via-bg);
+}
+
+.font-headline {
+  font-family: var(--via-font);
+}
+
+.tracking-wider {
   letter-spacing: 0.05em;
 }
-.font-headline {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+
+.max-width-md {
+  max-width: 440px;
+}
+
+.via-alert-success {
+  background-color: rgba(5, 150, 105, 0.08);
+  border: 1px solid rgba(5, 150, 105, 0.2);
+  color: #065f46;
+  border-radius: var(--via-radius-md);
+}
+
+.via-alert-danger {
+  background-color: rgba(225, 29, 72, 0.08);
+  border: 1px solid rgba(225, 29, 72, 0.2);
+  color: #9f1239;
+  border-radius: var(--via-radius-md);
+}
+
+.via-warning-box {
+  background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+  border: 1px solid rgba(217, 119, 6, 0.25);
+  box-shadow: 0 4px 12px -2px rgba(217, 119, 6, 0.1);
+}
+
+.via-warning-icon {
+  width: 42px;
+  height: 42px;
+  background-color: rgba(217, 119, 6, 0.18);
+  flex-shrink: 0;
+}
+
+.empty-icon-box {
+  width: 64px;
+  height: 64px;
+  background-color: rgba(10, 31, 59, 0.04);
+}
+
+.station-icon-box {
+  width: 48px;
+  height: 48px;
+  background-color: rgba(10, 31, 59, 0.04);
 }
 </style>

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\API\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Models\Tenant\Branch;
+use App\Models\Tenant\Invoice;
 use App\Models\Tenant\OrderOfService;
+use App\Models\Tenant\Vehicle;
 use App\Services\Tenant\OrderService;
 use App\DTOs\Tenant\CreateOrderDTO;
 use App\DTOs\Tenant\UpdateOrderDTO;
@@ -23,25 +26,50 @@ class OrderOfServiceController extends Controller
 
         $query = OrderOfService::query();
 
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->get('status'));
         }
 
-        if ($request->has('priority')) {
+        if ($request->filled('priority')) {
             $query->where('priority', $request->get('priority'));
         }
 
-        if ($request->has('branch_id')) {
+        if ($request->filled('branch_id')) {
             $query->where('branch_id', $request->get('branch_id'));
         }
 
-        if ($request->has('customer_id')) {
+        if ($request->filled('customer_id')) {
             $query->where('customer_id', $request->get('customer_id'));
         }
 
+        // Busca por placa (com ou sem hífen), nº da OS ou dados do cliente
+        if ($request->filled('search')) {
+            $term = trim($request->get('search'));
+            $plate = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $term));
+
+            $query->where(function ($q) use ($term, $plate) {
+                $q->where('reference_number', 'like', "%{$term}%")
+                  ->orWhereHas('vehicle', function ($vq) use ($term, $plate) {
+                      $vq->where('plate', 'like', "%{$term}%");
+                      if ($plate !== '') {
+                          $vq->orWhereRaw("REPLACE(UPPER(plate), '-', '') LIKE ?", ["%{$plate}%"]);
+                      }
+                  })
+                  ->orWhereHas('customer', function ($cq) use ($term) {
+                      $cq->where('name', 'like', "%{$term}%")
+                         ->orWhere('trade_name', 'like', "%{$term}%")
+                         ->orWhere('phone', 'like', "%{$term}%")
+                         ->orWhere('cpf_cnpj', 'like', "%{$term}%");
+                  });
+            });
+        }
+
+        $perPage = min(max((int) $request->get('per_page', 20), 1), 100);
+
         $orders = $query
-            ->with(['customer', 'vehicle', 'branch', 'items'])
-            ->paginate(20);
+            ->with(['customer', 'vehicle', 'branch'])
+            ->latest()
+            ->paginate($perPage);
 
         return response()->json($orders);
     }
@@ -54,15 +82,33 @@ class OrderOfServiceController extends Controller
         $this->authorize('create', OrderOfService::class);
 
         $validated = $request->validate([
-            'customer_id' => 'required|uuid|exists:customers,id',
-            'branch_id' => 'required|uuid|exists:branches,id',
-            'vehicle_id' => 'nullable|uuid|exists:vehicles,id',
+            'customer_id' => 'required|integer|exists:tenant.customers,id',
+            'branch_id' => 'nullable|integer|exists:tenant.branches,id',
+            'vehicle_id' => 'nullable|integer|exists:tenant.vehicles,id',
             'priority' => 'nullable|in:low,medium,high,critical',
-            'description' => 'nullable|string',
+            'description' => 'required|string',
             'internal_notes' => 'nullable|string',
             'expected_end_date' => 'nullable|date',
             'estimated_cost' => 'nullable|numeric|min:0',
+        ], [
+            'description.required' => 'Informe o relato do problema.',
         ]);
+
+        // Sem filial informada, usa a filial principal do tenant
+        if (empty($validated['branch_id'])) {
+            $branchId = Branch::query()->orderBy('id')->value('id');
+            if (!$branchId) {
+                return response()->json(['error' => 'Nenhuma filial cadastrada para abrir a OS.'], 422);
+            }
+            $validated['branch_id'] = $branchId;
+        }
+
+        if (!empty($validated['vehicle_id'])) {
+            $vehicleOwner = Vehicle::whereKey($validated['vehicle_id'])->value('customer_id');
+            if ($vehicleOwner && (int) $vehicleOwner !== (int) $validated['customer_id']) {
+                return response()->json(['error' => 'O veículo informado pertence a outro cliente.'], 422);
+            }
+        }
 
         try {
             $dto = CreateOrderDTO::fromRequest($validated);
@@ -81,7 +127,12 @@ class OrderOfServiceController extends Controller
     {
         $this->authorize('view', $order);
 
-        return response()->json($order->load(['customer', 'vehicle', 'branch', 'items']));
+        $order->load(['customer', 'vehicle', 'branch', 'items', 'productLines.product', 'serviceLines.service']);
+
+        return response()->json(array_merge($order->toArray(), [
+            'total_billed_price' => $order->total_billed_price,
+            'invoice' => Invoice::where('order_of_service_id', $order->id)->first(['id', 'invoice_number', 'status', 'total_amount', 'paid_amount']),
+        ]));
     }
 
     /**
@@ -139,6 +190,26 @@ class OrderOfServiceController extends Controller
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 400);
         }
+    }
+
+    /**
+     * POST /api/orders/{id}/send-quote - Gera o link público de aprovação do orçamento
+     */
+    public function sendQuote(OrderOfService $order): JsonResponse
+    {
+        $this->authorize('sendQuote', $order);
+
+        if (!$order->serviceLines()->exists() && !$order->productLines()->exists()) {
+            return response()->json(['error' => 'Adicione ao menos um serviço ou peça antes de enviar o orçamento.'], 422);
+        }
+
+        $token = $order->issueQuoteToken();
+
+        return response()->json([
+            'token' => $token,
+            'expires_at' => $order->quote_token_expires_at->toIso8601String(),
+            'order' => $order->fresh(['customer', 'vehicle', 'branch']),
+        ]);
     }
 
     /**

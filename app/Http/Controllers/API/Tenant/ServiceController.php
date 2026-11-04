@@ -24,11 +24,11 @@ class ServiceController extends Controller
 
         $query = Service::query();
 
-        if ($request->has('category_id')) {
+        if ($request->filled('category_id')) {
             $query->where('category_id', $request->get('category_id'));
         }
 
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $query->searchable($request->get('search'));
         }
 

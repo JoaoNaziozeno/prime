@@ -80,6 +80,10 @@ class VehicleController extends Controller
             'branch_id' => 'nullable|exists:tenant.branches,id',
         ]);
 
+        if (array_key_exists('odometer', $validated) && is_null($validated['odometer'])) {
+            $validated['odometer'] = 0;
+        }
+
         $vehicle = Vehicle::create($validated);
         $vehicle->load('customer');
 
@@ -126,6 +130,10 @@ class VehicleController extends Controller
             'odometer' => 'nullable|integer|min:0',
             'branch_id' => 'nullable|exists:tenant.branches,id',
         ]);
+
+        if (array_key_exists('odometer', $validated) && is_null($validated['odometer'])) {
+            $validated['odometer'] = 0;
+        }
 
         $vehicle->update($validated);
         $vehicle->load('customer');

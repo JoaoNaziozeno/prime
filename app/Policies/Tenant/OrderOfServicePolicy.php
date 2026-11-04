@@ -74,6 +74,14 @@ class OrderOfServicePolicy
     }
 
     /**
+     * Determine if the user can send the quote to the customer
+     */
+    public function sendQuote(User $user, OrderOfService $order): bool
+    {
+        return $order->isDraft() || $order->isPendingApproval();
+    }
+
+    /**
      * Determine if the user can start the order
      */
     public function start(User $user, OrderOfService $order): bool

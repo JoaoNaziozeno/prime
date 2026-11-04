@@ -425,6 +425,47 @@ class CostAllocationService
     }
 
     /**
+     * Baixa o estoque das peças orçadas quando a OS entra em execução.
+     * Linhas adicionadas com a OS já em execução são baixadas em addProductLine.
+     */
+    public function allocateStockForOrder(OrderOfService $order): void
+    {
+        DB::connection('tenant')->transaction(function () use ($order) {
+            $lines = $order->productLines()->with(['product', 'batch'])->get();
+
+            foreach ($lines as $line) {
+                $product = $line->product;
+                if (!$product || ($line->metadata['stock_allocated'] ?? false)) {
+                    continue;
+                }
+
+                $quantity = (int) $line->quantity;
+
+                if ($product->has_batches && $line->batch) {
+                    if ($line->batch->current_quantity < $quantity) {
+                        throw new \Exception("O lote {$line->batch->batch_number} do produto {$product->name} tem estoque insuficiente.");
+                    }
+                    $line->batch->decrement('current_quantity', $quantity);
+                }
+
+                if ($product->is_serialized) {
+                    ProductSerial::where('order_product_line_id', $line->id)
+                        ->where('status', ProductSerial::STATUS_RESERVED)
+                        ->update(['status' => ProductSerial::STATUS_SOLD]);
+                }
+
+                $this->inventoryService->recordMovement($product, InventoryLog::TYPE_OUTBOUND, $quantity, [
+                    'reference_type' => 'order_product_line',
+                    'reference_id' => $line->id,
+                    'notes' => "Baixa de estoque no início da OS #{$order->reference_number}",
+                ]);
+
+                $line->update(['metadata' => array_merge($line->metadata ?? [], ['stock_allocated' => true])]);
+            }
+        });
+    }
+
+    /**
      * Recalculate totals for the order of service
      */
     private function recalculateOrderTotals(OrderOfService $order): void

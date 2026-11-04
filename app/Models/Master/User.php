@@ -23,6 +23,7 @@ class User extends Authenticatable
         'name',
         'email',
         'phone',
+        'cpf',
         'password',
         'role',
         'is_active',

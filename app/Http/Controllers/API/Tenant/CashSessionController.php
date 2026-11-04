@@ -18,11 +18,24 @@ class CashSessionController extends Controller
         private CashMovementService $cashMovementService
     ) {}
 
+    protected function ensureCashAccess(): void
+    {
+        $user = auth()->user();
+        if (
+            !$user ||
+            (method_exists($user, 'isMechanicInTenant') && $user->isMechanicInTenant()) ||
+            (method_exists($user, 'isOwnerInTenant') && !$user->isOwnerInTenant() && !$user->isCounterInTenant() && !$user->hasTenantPermission('cash.view'))
+        ) {
+            abort(403, 'Acesso negado ao módulo de caixa.');
+        }
+    }
+
     /**
      * GET /api/cash/session/current - Obtém a sessão ativa do usuário atual com resumo.
      */
     public function current(): JsonResponse
     {
+        $this->ensureCashAccess();
         $userId = auth()->id() ?? 1;
         $session = $this->cashSessionService->getCurrentSession($userId);
 
@@ -47,6 +60,7 @@ class CashSessionController extends Controller
      */
     public function central(): JsonResponse
     {
+        $this->ensureCashAccess();
         $session = $this->cashSessionService->getCentralSession();
 
         if (!$session) {
@@ -70,6 +84,7 @@ class CashSessionController extends Controller
      */
     public function open(Request $request): JsonResponse
     {
+        $this->ensureCashAccess();
         $validated = $request->validate([
             'cash_register_id' => 'required|uuid|exists:cash_registers,id',
             'opening_balance' => 'required|numeric|min:0',
@@ -98,6 +113,7 @@ class CashSessionController extends Controller
      */
     public function close(Request $request, string $id): JsonResponse
     {
+        $this->ensureCashAccess();
         $session = CashSession::findOrFail($id);
 
         $validated = $request->validate([
@@ -135,6 +151,7 @@ class CashSessionController extends Controller
      */
     public function movements(string $id): JsonResponse
     {
+        $this->ensureCashAccess();
         $session = CashSession::findOrFail($id);
         $movements = $session->movements()
             ->with(['paymentMethod', 'orderOfService.customer', 'createdByUser'])
@@ -149,6 +166,7 @@ class CashSessionController extends Controller
      */
     public function receiveOrderPayment(Request $request, string $id): JsonResponse
     {
+        $this->ensureCashAccess();
         $session = CashSession::findOrFail($id);
 
         $validated = $request->validate([
@@ -184,6 +202,7 @@ class CashSessionController extends Controller
      */
     public function pettyExpense(Request $request, string $id): JsonResponse
     {
+        $this->ensureCashAccess();
         $session = CashSession::findOrFail($id);
 
         $validated = $request->validate([
@@ -217,6 +236,7 @@ class CashSessionController extends Controller
      */
     public function supply(Request $request, string $id): JsonResponse
     {
+        $this->ensureCashAccess();
         $session = CashSession::findOrFail($id);
 
         $validated = $request->validate([

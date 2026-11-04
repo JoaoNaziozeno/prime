@@ -19,19 +19,29 @@ class OrderProductLinePolicy
 
     public function create(User $user): bool
     {
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         return true;
     }
 
     public function update(User $user, OrderProductLine $line): bool
     {
-        // Can only update if the associated order of service is editable (draft/approved/in_progress)
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         $order = $line->order;
         return $order ? ($order->isDraft() || $order->isApproved() || $order->isInProgress()) : true;
     }
 
     public function delete(User $user, OrderProductLine $line): bool
     {
-        // Can only delete if the associated order is editable
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         $order = $line->order;
         return $order ? ($order->isDraft() || $order->isApproved() || $order->isInProgress()) : true;
     }

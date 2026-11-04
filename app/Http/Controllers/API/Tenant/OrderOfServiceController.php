@@ -26,6 +26,19 @@ class OrderOfServiceController extends Controller
 
         $query = OrderOfService::query();
 
+        $user = $request->user();
+        if ($user && $user->isMechanicInTenant()) {
+            $employee = $user->currentEmployee();
+            $query->whereHas('serviceLines', function ($sq) use ($employee, $user) {
+                if ($employee) {
+                    $sq->where('employee_id', $employee->id);
+                } else {
+                    $sq->whereRaw('1 = 0');
+                }
+                $sq->orWhere('assigned_to', (string) $user->id);
+            });
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->get('status'));
         }
@@ -77,6 +90,10 @@ class OrderOfServiceController extends Controller
             ->with(['customer', 'vehicle', 'branch', 'serviceLines.employee'])
             ->latest()
             ->paginate($perPage);
+
+        if (!($user?->canViewCostAndMargin() ?? false)) {
+            $orders->getCollection()->each(fn (OrderOfService $o) => $this->hideOrderCostAndMargin($o));
+        }
 
         return response()->json($orders);
     }
@@ -130,11 +147,15 @@ class OrderOfServiceController extends Controller
     /**
      * GET /api/orders/{id} - Get a specific order
      */
-    public function show(OrderOfService $order): JsonResponse
+    public function show(Request $request, OrderOfService $order): JsonResponse
     {
         $this->authorize('view', $order);
 
         $order->load(['customer', 'vehicle', 'branch', 'items', 'productLines.product', 'serviceLines.service', 'serviceLines.employee']);
+
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            $this->hideOrderCostAndMargin($order);
+        }
 
         return response()->json(array_merge($order->toArray(), [
             'total_billed_price' => $order->total_billed_price,
@@ -322,5 +343,35 @@ class OrderOfServiceController extends Controller
         $stats = $this->service->getSummaryStats($branchId);
 
         return response()->json($stats);
+    }
+
+    protected function hideOrderCostAndMargin(OrderOfService $order): void
+    {
+        $order->makeHidden([
+            'estimated_cost',
+            'actual_cost',
+            'total_cost',
+            'margin_amount',
+            'margin_percentage',
+            'profit',
+        ]);
+
+        if ($order->relationLoaded('serviceLines')) {
+            $order->serviceLines->each(function ($line) {
+                $line->makeHidden(['cost_price', 'total_cost', 'margin_amount', 'margin_percentage']);
+                if ($line->relationLoaded('service') && $line->service) {
+                    $line->service->makeHidden(['cost_price', 'margin_amount', 'margin_percentage']);
+                }
+            });
+        }
+
+        if ($order->relationLoaded('productLines')) {
+            $order->productLines->each(function ($line) {
+                $line->makeHidden(['cost_price', 'total_cost', 'margin_amount', 'margin_percentage']);
+                if ($line->relationLoaded('product') && $line->product) {
+                    $line->product->makeHidden(['cost_price', 'margin_amount', 'margin_percentage']);
+                }
+            });
+        }
     }
 }

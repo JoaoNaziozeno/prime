@@ -44,6 +44,12 @@ class ProductController extends Controller
             ->with('category')
             ->paginate(20);
 
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            $products->getCollection()->each(
+                fn (Product $product) => $product->makeHidden(['cost_price', 'margin_amount', 'margin_percentage'])
+            );
+        }
+
         return response()->json($products);
     }
 
@@ -80,11 +86,17 @@ class ProductController extends Controller
     /**
      * GET /api/products/{id} - Get a specific product
      */
-    public function show(Product $product): JsonResponse
+    public function show(Request $request, Product $product): JsonResponse
     {
         $this->authorize('view', $product);
 
-        return response()->json($product->load('category'));
+        $product->load('category');
+
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            $product->makeHidden(['cost_price', 'margin_amount', 'margin_percentage']);
+        }
+
+        return response()->json($product);
     }
 
     /**
@@ -146,11 +158,15 @@ class ProductController extends Controller
     /**
      * GET /api/products/category/{categoryId} - Get products by category
      */
-    public function byCategory(ProductCategory $category): JsonResponse
+    public function byCategory(Request $request, ProductCategory $category): JsonResponse
     {
         $this->authorize('viewAny', Product::class);
 
         $products = $this->service->getByCategory($category->id);
+
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            $products->each(fn (Product $product) => $product->makeHidden(['cost_price', 'margin_amount', 'margin_percentage']));
+        }
 
         return response()->json($products);
     }
@@ -158,11 +174,15 @@ class ProductController extends Controller
     /**
      * GET /api/products/status/low-stock - Get low stock products
      */
-    public function lowStock(): JsonResponse
+    public function lowStock(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Product::class);
 
         $products = $this->service->getLowStockProducts();
+
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            $products->each(fn (Product $product) => $product->makeHidden(['cost_price', 'margin_amount', 'margin_percentage']));
+        }
 
         return response()->json($products);
     }
@@ -170,11 +190,15 @@ class ProductController extends Controller
     /**
      * GET /api/products/stats - Get product statistics
      */
-    public function stats(): JsonResponse
+    public function stats(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Product::class);
 
         $stats = $this->service->getProductStats();
+
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            unset($stats['total_cost_value'], $stats['average_margin'], $stats['margin_percentage']);
+        }
 
         return response()->json($stats);
     }

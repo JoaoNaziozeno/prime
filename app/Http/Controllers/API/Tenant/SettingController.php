@@ -23,11 +23,25 @@ class SettingController extends Controller
         return (bool) preg_match('/(secret|password|token|api_key|private_key|webhook_secret|credentials|cert)/i', $key);
     }
 
+    protected function canManageSettings(Request $request): bool
+    {
+        $user = $request->user();
+        if (!$user) {
+            return false;
+        }
+
+        return $user->isOwnerInTenant() || $user->hasTenantPermission('settings.manage');
+    }
+
     /**
      * Display a listing of the settings.
      */
     public function index(Request $request): JsonResponse
     {
+        if (!$this->canManageSettings($request)) {
+            return response()->json(['message' => 'Não autorizado.'], 403);
+        }
+
         $settings = Setting::all();
         
         $formatted = [];
@@ -58,7 +72,7 @@ class SettingController extends Controller
      */
     public function update(Request $request): JsonResponse
     {
-        if (!$request->user() || !$request->user()->isAdmin()) {
+        if (!$this->canManageSettings($request)) {
             return response()->json(['message' => 'Não autorizado.'], 403);
         }
 
@@ -92,7 +106,7 @@ class SettingController extends Controller
      */
     public function uploadLogo(Request $request): JsonResponse
     {
-        if (!$request->user() || !$request->user()->isAdmin()) {
+        if (!$this->canManageSettings($request)) {
             return response()->json(['message' => 'Não autorizado.'], 403);
         }
 

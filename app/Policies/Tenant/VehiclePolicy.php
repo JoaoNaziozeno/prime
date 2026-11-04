@@ -7,67 +7,62 @@ use App\Models\Tenant\Vehicle;
 
 class VehiclePolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
+    private function hasPermission(User $user, string ...$permissions): bool
+    {
+        if ($user->isOwnerInTenant() || $user->isCounterInTenant()) {
+            return true;
+        }
+
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
+        foreach ($permissions as $permission) {
+            if ($user->hasTenantPermission($permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function viewAny(User $user): bool
     {
-        return true;
+        return $this->hasPermission($user, 'vehicles.view');
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, Vehicle $vehicle): bool
     {
-        return true;
+        return $this->hasPermission($user, 'vehicles.view');
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
     public function create(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->role === 'admin';
+        return $this->hasPermission($user, 'vehicles.create');
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
     public function update(User $user, Vehicle $vehicle): bool
     {
-        return $user->isSuperAdmin() || $user->role === 'admin';
+        return $this->hasPermission($user, 'vehicles.update', 'vehicles.edit');
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
     public function delete(User $user, Vehicle $vehicle): bool
     {
-        return $user->isSuperAdmin() || $user->role === 'admin';
+        return $user->isOwnerInTenant() || $user->hasTenantPermission('vehicles.delete');
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
     public function restore(User $user, Vehicle $vehicle): bool
     {
-        return $user->isSuperAdmin() || $user->role === 'admin';
+        return $user->isOwnerInTenant();
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
     public function forceDelete(User $user, Vehicle $vehicle): bool
     {
         return $user->isSuperAdmin();
     }
 
-    /**
-     * Determine whether the user can send to maintenance.
-     */
     public function maintenance(User $user, Vehicle $vehicle): bool
     {
-        return $user->isSuperAdmin() || $user->role === 'admin';
+        return $this->hasPermission($user, 'vehicles.update');
     }
 }

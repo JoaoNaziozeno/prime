@@ -52,6 +52,13 @@ const router = createRouter({
       meta: { public: true }
     },
     {
+      // Página pública de convite da equipe (criar senha própria)
+      path: '/convite/:tenant/:token',
+      name: 'invite-accept',
+      component: () => import('../pages/InviteAccept.vue'),
+      meta: { public: true }
+    },
+    {
       path: '/services',
       name: 'services',
       component: () => import('../pages/Services.vue'),

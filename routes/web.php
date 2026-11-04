@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\API\Tenant\CustomerAuthController;
 use App\Http\Controllers\API\Tenant\CustomerPortalController;
+use App\Http\Controllers\API\Tenant\EmployeeInviteController;
 use App\Http\Controllers\API\Master\AuthController;
 
 Route::get('/', function () {
@@ -29,4 +30,12 @@ Route::prefix('api/public/quotes')
         Route::get('/{token}', [CustomerPortalController::class, 'showQuote']);
         Route::post('/{token}/approve', [CustomerPortalController::class, 'approveQuote']);
         Route::post('/{token}/reject', [CustomerPortalController::class, 'rejectQuote']);
+    });
+
+// Convite público da equipe (link enviado por WhatsApp). O tenant vem no header X-Tenant.
+Route::prefix('api/public/invites')
+    ->middleware([\App\Http\Middleware\InitializeTenancyByHeader::class, 'throttle:20,1'])
+    ->group(function () {
+        Route::get('/{token}', [EmployeeInviteController::class, 'show']);
+        Route::post('/{token}/accept', [EmployeeInviteController::class, 'accept']);
     });

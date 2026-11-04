@@ -48,6 +48,7 @@ use App\Http\Controllers\API\Tenant\ComplianceController;
 use App\Http\Controllers\API\Tenant\CustomerController;
 use App\Http\Controllers\API\Tenant\VehicleController;
 use App\Http\Controllers\API\Tenant\DriverController;
+use App\Http\Controllers\API\Tenant\EmployeeController;
 use App\Http\Controllers\API\Tenant\UserController;
 use App\Http\Controllers\API\Tenant\CashRegisterController;
 use App\Http\Controllers\API\Tenant\CashSessionController;
@@ -108,6 +109,11 @@ Route::prefix('api')->middleware([
 
     // Driver/Employee Routes
     Route::apiResource('drivers', DriverController::class);
+
+    // Team (Employees) Routes
+    Route::get('/employees-options', [EmployeeController::class, 'assignable']);
+    Route::post('/employees/{employee}/invite', [EmployeeController::class, 'generateInvite']);
+    Route::apiResource('employees', EmployeeController::class);
 
     // User Management Routes
     Route::apiResource('users', UserController::class);

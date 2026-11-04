@@ -10,9 +10,12 @@ use App\Models\Master\Tenant;
 use App\Models\Tenant\Customer;
 use App\Models\Tenant\Branch;
 use App\Models\Tenant\Driver;
+use App\Models\Tenant\Employee;
 use App\Models\Tenant\Vehicle;
 use App\Models\Tenant\OrderOfService;
 use App\Models\Tenant\OrderItem;
+use App\Models\Tenant\OrderServiceLine;
+use App\Models\Tenant\OrderProductLine;
 use App\Models\Tenant\Product;
 use App\Models\Tenant\ProductCategory;
 use App\Models\Tenant\Service;
@@ -27,9 +30,12 @@ use App\Policies\TenantPolicy;
 use App\Policies\Tenant\CustomerPolicy;
 use App\Policies\Tenant\BranchPolicy;
 use App\Policies\Tenant\DriverPolicy;
+use App\Policies\Tenant\EmployeePolicy;
 use App\Policies\Tenant\VehiclePolicy;
 use App\Policies\Tenant\OrderOfServicePolicy;
 use App\Policies\Tenant\OrderItemPolicy;
+use App\Policies\Tenant\OrderServiceLinePolicy;
+use App\Policies\Tenant\OrderProductLinePolicy;
 use App\Policies\Tenant\ProductPolicy;
 use App\Policies\Tenant\ProductCategoryPolicy;
 use App\Policies\Tenant\ServicePolicy;
@@ -57,9 +63,12 @@ class AuthServiceProvider extends ServiceProvider
         Customer::class => CustomerPolicy::class,
         Branch::class => BranchPolicy::class,
         Driver::class => DriverPolicy::class,
+        Employee::class => EmployeePolicy::class,
         Vehicle::class => VehiclePolicy::class,
         OrderOfService::class => OrderOfServicePolicy::class,
         OrderItem::class => OrderItemPolicy::class,
+        OrderServiceLine::class => OrderServiceLinePolicy::class,
+        OrderProductLine::class => OrderProductLinePolicy::class,
         Product::class => ProductPolicy::class,
         ProductCategory::class => ProductCategoryPolicy::class,
         Service::class => ServicePolicy::class,

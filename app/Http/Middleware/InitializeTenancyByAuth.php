@@ -1,4 +1,4 @@
-<?php 
+<?php
 
 namespace App\Http\Middleware;
 
@@ -10,12 +10,18 @@ class InitializeTenancyByAuth
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Verifica se o usuário está logado
         $user = $request->user();
-        
+
         if (!$user) {
             return response()->json([
-                'message' => 'Você precisa estar logado para acessar este recurso.', ], 401);
+                'message' => 'Você precisa estar logado para acessar este recurso.',
+            ], 401);
+        }
+
+        if ($user instanceof \App\Models\Master\User && !$user->isActive()) {
+            return response()->json([
+                'message' => 'Esta conta de usuário está desativada.',
+            ], 403);
         }
 
         // Se for um Super Admin
@@ -52,11 +58,13 @@ class InitializeTenancyByAuth
         if (!$company) {
             return response()->json(['error' => 'Usuário não associado a nenhuma empresa.'], 403);
         }
+
         // Buscar o Tenant ativo desta empresa
         $tenant = $company->activeTenant()->first();
         if (!$tenant) {
             return response()->json(['error' => 'Empresa ativa não possui banco de dados configurado.'], 403);
         }
+
         // Inicializar o banco de dados dinamicamente para esta requisição!
         tenancy()->initialize($tenant);
         return $next($request);

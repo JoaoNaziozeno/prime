@@ -5,6 +5,8 @@ use App\Http\Controllers\API\Tenant\CustomerAuthController;
 use App\Http\Controllers\API\Tenant\CustomerPortalController;
 use App\Http\Controllers\API\Tenant\EmployeeInviteController;
 use App\Http\Controllers\API\Master\AuthController;
+use App\Http\Controllers\API\Master\PlatformSuperAdminController;
+use App\Http\Controllers\API\Master\PlatformTenantController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -38,4 +40,21 @@ Route::prefix('api/public/invites')
     ->group(function () {
         Route::get('/{token}', [EmployeeInviteController::class, 'show']);
         Route::post('/{token}/accept', [EmployeeInviteController::class, 'accept']);
+    });
+
+// Módulo Plataforma (gestão de oficinas e super administradores). Sem tenant: roda só no master.
+Route::prefix('api/platform')
+    ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureSuperAdmin::class, 'throttle:60,1'])
+    ->group(function () {
+        Route::get('/plans', [PlatformTenantController::class, 'plans']);
+        Route::get('/tenants', [PlatformTenantController::class, 'index']);
+        Route::post('/tenants', [PlatformTenantController::class, 'store']);
+        Route::post('/tenants/{tenant}/retry', [PlatformTenantController::class, 'retry']);
+        Route::patch('/tenants/{tenant}/status', [PlatformTenantController::class, 'updateStatus']);
+        Route::post('/tenants/{tenant}/owner-access', [PlatformTenantController::class, 'ownerAccess']);
+        Route::delete('/tenants/{tenant}', [PlatformTenantController::class, 'destroy']);
+
+        Route::get('/super-admins', [PlatformSuperAdminController::class, 'index']);
+        Route::post('/super-admins', [PlatformSuperAdminController::class, 'store']);
+        Route::patch('/super-admins/{user}', [PlatformSuperAdminController::class, 'update']);
     });

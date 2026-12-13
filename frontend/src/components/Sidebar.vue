@@ -14,7 +14,7 @@ const handleLogout = () => {
   router.push({ name: 'login' });
 };
 
-const navigationItems = [
+const baseNavigationItems = [
   { name: 'dashboard', label: 'Dashboard', icon: 'bi-grid-1x2-fill', disabled: false },
   { name: 'customers', label: 'Clientes', icon: 'bi-people-fill', disabled: false },
   { name: 'vehicles', label: 'Veículos', icon: 'bi-truck', disabled: false },
@@ -25,6 +25,11 @@ const navigationItems = [
   { name: 'team', label: 'Equipe', icon: 'bi-person-badge-fill', disabled: false },
   { name: 'settings', label: 'Configurações', icon: 'bi-gear-fill', disabled: false },
 ];
+
+// Módulo Plataforma (cadastro de oficinas): só super administradores
+const navigationItems = computed(() => (authStore.isSuperAdmin
+  ? [...baseNavigationItems, { name: 'platform', label: 'Plataforma', icon: 'bi-buildings-fill', disabled: false }]
+  : baseNavigationItems));
 
 const navigateTo = (item) => {
   if (item.disabled) return;

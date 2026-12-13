@@ -59,6 +59,13 @@ const router = createRouter({
       meta: { public: true }
     },
     {
+      // Módulo Plataforma: cadastro de oficinas e super administradores
+      path: '/plataforma',
+      name: 'platform',
+      component: () => import('../pages/Platform.vue'),
+      meta: { requiresAuth: true, requiresSuperAdmin: true }
+    },
+    {
       path: '/services',
       name: 'services',
       component: () => import('../pages/Services.vue'),
@@ -106,6 +113,10 @@ router.beforeEach((to) => {
   // Se a rota requer autenticação e o usuário não está logado
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     return { name: 'login' }
+  }
+
+  if (to.meta.requiresSuperAdmin && !authStore.isSuperAdmin) {
+    return { name: 'dashboard' }
   }
 
   // Se o usuário está logado e tenta ir para a tela de login

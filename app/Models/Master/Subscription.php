@@ -278,4 +278,12 @@ class Subscription extends Model
     {
         return max(0, (int) $this->renews_at->diffInDays(now(), false));
     }
+
+    /**
+     * Ensure the model always queries the central connection name.
+     */
+    public function getConnectionName()
+    {
+        return config('tenancy.database.central_connection');
+    }
 }

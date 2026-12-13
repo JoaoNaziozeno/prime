@@ -174,4 +174,12 @@ class Plan extends Model
             ->where('status', 'active')
             ->count();
     }
+
+    /**
+     * Ensure the model always queries the central connection name.
+     */
+    public function getConnectionName()
+    {
+        return config('tenancy.database.central_connection');
+    }
 }

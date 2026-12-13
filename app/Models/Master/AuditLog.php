@@ -290,4 +290,12 @@ class AuditLog extends Model
             'source' => $source,
         ]);
     }
+
+    /**
+     * Ensure the model always queries the central connection name.
+     */
+    public function getConnectionName()
+    {
+        return config('tenancy.database.central_connection');
+    }
 }

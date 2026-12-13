@@ -11,11 +11,20 @@ use Illuminate\Validation\Rule;
 
 class CashRegisterController extends Controller
 {
+    protected function ensureCashAccess(Request $request): void
+    {
+        $user = $request->user();
+        if (!$user || $user->isMechanicInTenant() || (!$user->isOwnerInTenant() && !$user->isCounterInTenant() && !$user->hasTenantPermission('cash.view'))) {
+            abort(403, 'Acesso negado ao módulo de caixa.');
+        }
+    }
+
     /**
      * GET /api/cash-registers - Lista todos os caixas cadastrados.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $this->ensureCashAccess($request);
         $registers = CashRegister::with(['branch', 'activeSession.user'])
             ->orderBy('is_central', 'desc')
             ->orderBy('name')
@@ -51,6 +60,8 @@ class CashRegisterController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        $this->ensureCashAccess($request);
+
         $validated = $request->validate([
             'name' => 'required|string|max:100',
             'type' => ['required', Rule::enum(CashRegisterType::class)],
@@ -76,6 +87,8 @@ class CashRegisterController extends Controller
      */
     public function update(Request $request, string $id): JsonResponse
     {
+        $this->ensureCashAccess($request);
+
         $register = CashRegister::findOrFail($id);
 
         $validated = $request->validate([

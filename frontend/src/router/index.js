@@ -52,6 +52,20 @@ const router = createRouter({
       meta: { public: true }
     },
     {
+      // Página pública de convite da equipe (criar senha própria)
+      path: '/convite/:tenant/:token',
+      name: 'invite-accept',
+      component: () => import('../pages/InviteAccept.vue'),
+      meta: { public: true }
+    },
+    {
+      // Módulo Plataforma: cadastro de oficinas e super administradores
+      path: '/plataforma',
+      name: 'platform',
+      component: () => import('../pages/Platform.vue'),
+      meta: { requiresAuth: true, requiresSuperAdmin: true }
+    },
+    {
       path: '/services',
       name: 'services',
       component: () => import('../pages/Services.vue'),
@@ -64,10 +78,14 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
-      path: '/employees',
-      name: 'employees',
-      component: () => import('../pages/Employees.vue'),
+      path: '/team',
+      name: 'team',
+      component: () => import('../pages/Team.vue'),
       meta: { requiresAuth: true }
+    },
+    {
+      path: '/employees',
+      redirect: '/team'
     },
     {
       path: '/cash',
@@ -83,9 +101,7 @@ const router = createRouter({
     },
     {
       path: '/users',
-      name: 'users',
-      component: () => import('../pages/Users.vue'),
-      meta: { requiresAuth: true }
+      redirect: '/team'
     }
   ]
 })
@@ -97,6 +113,10 @@ router.beforeEach((to) => {
   // Se a rota requer autenticação e o usuário não está logado
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     return { name: 'login' }
+  }
+
+  if (to.meta.requiresSuperAdmin && !authStore.isSuperAdmin) {
+    return { name: 'dashboard' }
   }
 
   // Se o usuário está logado e tenta ir para a tela de login

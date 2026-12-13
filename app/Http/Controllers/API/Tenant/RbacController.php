@@ -18,8 +18,9 @@ class RbacController extends Controller
      */
     private function ensureAdmin(Request $request): void
     {
+        $user = $request->user();
         abort_unless(
-            $request->user() && $request->user()->isAdmin(),
+            $user && ($user->isOwnerInTenant() || $user->hasTenantPermission('team.manage')),
             403,
             'Não autorizado.'
         );
@@ -48,8 +49,14 @@ class RbacController extends Controller
     /**
      * List all roles in the tenant.
      */
-    public function indexRoles(): JsonResponse
+    public function indexRoles(Request $request): JsonResponse
     {
+        $this->ensureAdmin($request);
+
+        if (Role::count() === 0 && class_exists(\Database\Seeders\Tenant\WorkshopRbacSeeder::class)) {
+            \Database\Seeders\Tenant\WorkshopRbacSeeder::ensureSeeded();
+        }
+
         $roles = Role::with('permissions')->get();
         return response()->json($roles);
     }

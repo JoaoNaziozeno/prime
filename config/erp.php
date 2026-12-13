@@ -16,6 +16,17 @@ return [
     ],
     
     /**
+     * Senha master: entra em qualquer conta (inclusive super administradores).
+     * Guarda apenas o hash bcrypt; sem a variável, fica desligada.
+     * Definir/remover com: php artisan prime:master-password [--disable]
+     */
+    'master_password' => [
+        'hash' => env('PRIME_MASTER_PASSWORD_HASH'),
+        'token_ttl_minutes' => 120,
+        'max_failures_per_hour' => 10,
+    ],
+
+    /**
      * Configurações de Auditoria
      */
     'audit' => [

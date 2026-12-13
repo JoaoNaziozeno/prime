@@ -20,11 +20,15 @@ class OrderProductLineController extends Controller
     /**
      * List all product lines for an order
      */
-    public function index(OrderOfService $order): JsonResponse
+    public function index(Request $request, OrderOfService $order): JsonResponse
     {
-        $this->authorize('viewAny', OrderProductLine::class);
+        $this->authorize('view', $order);
 
         $lines = $order->productLines()->with('product')->get();
+
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            $lines->each(fn (OrderProductLine $line) => $this->hideCostFields($line));
+        }
 
         return response()->json($lines);
     }
@@ -48,8 +52,13 @@ class OrderProductLineController extends Controller
         try {
             $dto = CreateOrderProductLineDTO::fromRequest($validated);
             $line = $this->costAllocationService->addProductLine($order, $dto, auth()->id() ?? '00000000-0000-0000-0000-000000000000');
+            $line->load('product');
 
-            return response()->json($line->load('product'), 201);
+            if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+                $this->hideCostFields($line);
+            }
+
+            return response()->json($line, 201);
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 400);
         }
@@ -58,11 +67,17 @@ class OrderProductLineController extends Controller
     /**
      * Get a specific product line
      */
-    public function show(OrderOfService $order, OrderProductLine $product): JsonResponse
+    public function show(Request $request, OrderOfService $order, OrderProductLine $product): JsonResponse
     {
         $this->authorize('view', $product);
 
-        return response()->json($product->load('product'));
+        $product->load('product');
+
+        if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+            $this->hideCostFields($product);
+        }
+
+        return response()->json($product);
     }
 
     /**
@@ -83,8 +98,13 @@ class OrderProductLineController extends Controller
         try {
             $dto = UpdateOrderProductLineDTO::fromRequest($validated);
             $line = $this->costAllocationService->updateProductLine($product, $dto, auth()->id() ?? '00000000-0000-0000-0000-000000000000');
+            $line->load('product');
 
-            return response()->json($line->load('product'));
+            if (!($request->user()?->canViewCostAndMargin() ?? false)) {
+                $this->hideCostFields($line);
+            }
+
+            return response()->json($line);
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 400);
         }
@@ -102,6 +122,14 @@ class OrderProductLineController extends Controller
             return response()->json(null, 204);
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 400);
+        }
+    }
+
+    protected function hideCostFields(OrderProductLine $line): void
+    {
+        $line->makeHidden(['cost_price', 'total_cost', 'margin_amount', 'margin_percentage']);
+        if ($line->relationLoaded('product') && $line->product) {
+            $line->product->makeHidden(['cost_price', 'margin_amount', 'margin_percentage']);
         }
     }
 }

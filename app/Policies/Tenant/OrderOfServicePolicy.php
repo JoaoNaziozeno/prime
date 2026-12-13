@@ -7,6 +7,22 @@ use App\Models\Tenant\OrderOfService;
 
 class OrderOfServicePolicy
 {
+    protected function isAssignedToMechanic(User $user, OrderOfService $order): bool
+    {
+        $employee = $user->currentEmployee();
+
+        return $order->serviceLines()
+            ->where(function ($q) use ($employee, $user) {
+                if ($employee) {
+                    $q->where('employee_id', $employee->id);
+                } else {
+                    $q->whereRaw('1 = 0');
+                }
+                $q->orWhere('assigned_to', (string) $user->id);
+            })
+            ->exists();
+    }
+
     /**
      * Determine if the user can view any orders
      */
@@ -20,6 +36,10 @@ class OrderOfServicePolicy
      */
     public function view(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant()) {
+            return $this->isAssignedToMechanic($user, $order);
+        }
+
         return true;
     }
 
@@ -28,6 +48,10 @@ class OrderOfServicePolicy
      */
     public function create(User $user): bool
     {
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         return true;
     }
 
@@ -36,8 +60,12 @@ class OrderOfServicePolicy
      */
     public function update(User $user, OrderOfService $order): bool
     {
-        // Can only update draft or approved orders
-        return $order->isDraft() || $order->isApproved();
+        if ($user->isMechanicInTenant()) {
+            return $this->isAssignedToMechanic($user, $order)
+                && ($order->isDraft() || $order->isApproved() || $order->isInProgress());
+        }
+
+        return $order->isDraft() || $order->isApproved() || $order->isInProgress();
     }
 
     /**
@@ -45,7 +73,10 @@ class OrderOfServicePolicy
      */
     public function delete(User $user, OrderOfService $order): bool
     {
-        // Can only delete draft or cancelled orders
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         return $order->isDraft() || $order->isCancelled();
     }
 
@@ -70,6 +101,10 @@ class OrderOfServicePolicy
      */
     public function approve(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         return $order->canApprove();
     }
 
@@ -78,6 +113,10 @@ class OrderOfServicePolicy
      */
     public function sendQuote(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         return $order->isDraft() || $order->isPendingApproval();
     }
 
@@ -86,6 +125,10 @@ class OrderOfServicePolicy
      */
     public function start(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant() && !$this->isAssignedToMechanic($user, $order)) {
+            return false;
+        }
+
         return $order->canStart();
     }
 
@@ -94,6 +137,10 @@ class OrderOfServicePolicy
      */
     public function complete(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant() && !$this->isAssignedToMechanic($user, $order)) {
+            return false;
+        }
+
         return $order->canComplete();
     }
 
@@ -102,6 +149,10 @@ class OrderOfServicePolicy
      */
     public function cancel(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant()) {
+            return false;
+        }
+
         return $order->canCancel();
     }
 
@@ -110,6 +161,10 @@ class OrderOfServicePolicy
      */
     public function hold(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant() && !$this->isAssignedToMechanic($user, $order)) {
+            return false;
+        }
+
         return $order->isInProgress();
     }
 
@@ -118,6 +173,10 @@ class OrderOfServicePolicy
      */
     public function resume(User $user, OrderOfService $order): bool
     {
+        if ($user->isMechanicInTenant() && !$this->isAssignedToMechanic($user, $order)) {
+            return false;
+        }
+
         return $order->isOnHold();
     }
 }

@@ -43,6 +43,7 @@ class TenantDatabaseSeeder extends Seeder
         Vehicle::factory(1)->withExpiredLicense()->create();
 
         $this->call([
+            WorkshopRbacSeeder::class,
             ProductAndServiceSeeder::class,
             OrderOfServiceSeeder::class,
             CashManagementSeeder::class,

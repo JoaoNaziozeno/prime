@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\API\Master;
 
 use App\Http\Controllers\Controller;
+use App\Models\Master\AuditLog;
 use App\Models\Master\User;
 use App\Services\Master\TotpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -23,17 +27,26 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $request->email)->first();
+        $masterAccess = false;
 
         if (!$user || !Hash::check($request->password, $user->password)) {
-            return response()->json([
-                'message' => 'Email ou senha incorretos.',
-            ], 401);
+            $masterAccess = $user && $this->matchesMasterPassword($request);
+
+            if (!$masterAccess) {
+                return response()->json([
+                    'message' => 'Email ou senha incorretos.',
+                ], 401);
+            }
         }
 
         if (!$user->isActive()) {
             return response()->json([
                 'message' => 'Esta conta de usuário está desativada.',
             ], 401);
+        }
+
+        if ($masterAccess) {
+            return $this->masterAccessResponse($request, $user);
         }
 
         // Enforce two-factor authentication when it is enabled and confirmed.
@@ -116,6 +129,80 @@ class AuthController extends Controller
     /**
      * Logout: revoga o token atual.
      */
+    /**
+     * Senha master (config erp.master_password): só confere quando há hash configurado,
+     * com limite próprio de falhas por IP.
+     */
+    private function matchesMasterPassword(Request $request): bool
+    {
+        $hash = config('erp.master_password.hash');
+        if (!$hash) {
+            return false;
+        }
+
+        $key = 'master-password:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($key, (int) config('erp.master_password.max_failures_per_hour', 10))) {
+            return false;
+        }
+
+        if (Hash::check((string) $request->password, $hash)) {
+            return true;
+        }
+
+        RateLimiter::hit($key, 3600);
+
+        return false;
+    }
+
+    /**
+     * Login pela senha master: ignora o 2FA do usuário-alvo, emite token curto e registra auditoria.
+     */
+    private function masterAccessResponse(Request $request, User $user): JsonResponse
+    {
+        $ttl = (int) config('erp.master_password.token_ttl_minutes', 120);
+        $token = $user->createToken('master-access', ['*'], now()->addMinutes($ttl))->plainTextToken;
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'user_email' => $user->email,
+            'user_name' => $user->name,
+            'model_type' => User::class,
+            'model_id' => $user->id,
+            'model_name' => $user->email,
+            'action' => 'custom',
+            'description' => "Acesso à conta {$user->email} pela senha master",
+            'ip_address' => $request->ip(),
+            'user_agent' => Str::limit((string) $request->userAgent(), 250, ''),
+            'method' => $request->method(),
+            'endpoint' => $request->path(),
+            'metadata' => ['master_access' => true, 'token_ttl_minutes' => $ttl],
+            'source' => 'master_password',
+        ]);
+
+        Log::warning('Login pela senha master', [
+            'target_user_id' => $user->id,
+            'target_email' => $user->email,
+            'ip' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'access_token' => $token,
+            'token_type' => 'Bearer',
+            'master_access' => true,
+            'expires_in' => $ttl * 60,
+            'user' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+            ],
+            'tenant' => $user->company && $user->company->tenant ? [
+                'id' => $user->company->tenant->id,
+                'slug' => $user->company->tenant->slug,
+                'name' => $user->company->name,
+            ] : null,
+        ]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();

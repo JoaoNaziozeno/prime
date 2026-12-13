@@ -95,12 +95,24 @@ const catalogLoading = ref(false);
 const pendingItem = ref(null);
 const pendingQty = ref(1);
 const pendingPrice = ref(0);
+const pendingEmployeeId = ref('');
+const assignableEmployees = ref([]);
+
+const fetchEmployees = async () => {
+  try {
+    const res = await orderService.listAssignableEmployees();
+    assignableEmployees.value = res.data?.data || [];
+  } catch {
+    assignableEmployees.value = [];
+  }
+};
 
 const openCatalog = (type) => {
   catalogType.value = type;
   catalogSearch.value = '';
   catalogResults.value = [];
   pendingItem.value = null;
+  pendingEmployeeId.value = '';
   searchCatalog();
 };
 
@@ -134,6 +146,7 @@ const pickItem = (item) => {
   pendingItem.value = item;
   pendingQty.value = 1;
   pendingPrice.value = Number(catalogType.value === 'service' ? item.base_price : item.unit_price) || 0;
+  pendingEmployeeId.value = '';
 };
 
 const stockWarning = computed(() => {
@@ -147,6 +160,9 @@ const stockWarning = computed(() => {
 const addPendingItem = async () => {
   if (!pendingItem.value || Number(pendingQty.value) <= 0) return;
   const payload = { quantity: Number(pendingQty.value), unit_price: Number(pendingPrice.value) };
+  if (catalogType.value === 'service' && pendingEmployeeId.value) {
+    payload.employee_id = Number(pendingEmployeeId.value);
+  }
   const id = order.value.id;
 
   const ok = await runAction(
@@ -157,8 +173,16 @@ const addPendingItem = async () => {
   );
   if (ok) {
     pendingItem.value = null;
+    pendingEmployeeId.value = '';
     catalogSearch.value = '';
   }
+};
+
+const assignServiceEmployee = (line, rawEmployeeId) => {
+  const employeeId = rawEmployeeId ? Number(rawEmployeeId) : null;
+  if ((line.employee_id || null) === employeeId) return;
+  const id = order.value.id;
+  runAction(() => orderService.updateServiceLine(id, line.id, { employee_id: employeeId }));
 };
 
 const updateLine = (type, line, field, value) => {
@@ -375,6 +399,7 @@ const handleKeyDown = (e) => {
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown);
   fetchOrder();
+  fetchEmployees();
 });
 
 onUnmounted(() => {
@@ -488,6 +513,7 @@ onUnmounted(() => {
                   <thead class="table-light">
                     <tr>
                       <th class="ps-4">Serviço</th>
+                      <th style="width: 190px;">Responsável</th>
                       <th style="width: 110px;">Qtd</th>
                       <th style="width: 140px;">Valor unit.</th>
                       <th style="width: 130px;" class="text-end">Subtotal</th>
@@ -500,6 +526,22 @@ onUnmounted(() => {
                         <div class="fw-semibold text-slate-900">{{ line.service?.name }}</div>
                         <span v-if="!isDraft" class="badge" :class="`bg-${lineStatus[line.status]?.color}-soft text-${lineStatus[line.status]?.color}`">
                           {{ lineStatus[line.status]?.label }}
+                        </span>
+                      </td>
+                      <td>
+                        <select
+                          v-if="canEditQuote || order.status === 'in_progress'"
+                          class="form-select form-select-sm"
+                          :value="line.employee_id || ''"
+                          @change="assignServiceEmployee(line, $event.target.value)"
+                        >
+                          <option value="">Sem responsável</option>
+                          <option v-for="emp in assignableEmployees" :key="emp.id" :value="emp.id">
+                            {{ emp.display_name || emp.nickname || emp.name }} ({{ emp.function_label }})
+                          </option>
+                        </select>
+                        <span v-else class="text-slate-700 small fw-semibold">
+                          {{ line.employee?.display_name || line.employee?.nickname || line.employee?.name || '—' }}
                         </span>
                       </td>
                       <td>
@@ -741,6 +783,15 @@ onUnmounted(() => {
                   <div class="col-6">
                     <label class="form-label small fw-semibold">Valor unitário</label>
                     <input v-model="pendingPrice" type="number" min="0" step="0.01" class="form-control rounded-lg" />
+                  </div>
+                  <div v-if="catalogType === 'service'" class="col-12">
+                    <label class="form-label small fw-semibold">Profissional responsável (opcional)</label>
+                    <select v-model="pendingEmployeeId" class="form-select rounded-lg">
+                      <option value="">Sem responsável definido</option>
+                      <option v-for="emp in assignableEmployees" :key="emp.id" :value="emp.id">
+                        {{ emp.display_name || emp.nickname || emp.name }} ({{ emp.function_label }})
+                      </option>
+                    </select>
                   </div>
                 </div>
                 <div v-if="stockWarning" class="alert alert-warning small py-2 mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1"></i>{{ stockWarning }}</div>

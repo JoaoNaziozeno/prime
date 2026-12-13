@@ -6,12 +6,21 @@ use App\Models\Master\User;
 
 class UserPolicy
 {
+    private function isAdminOrOwner(User $user): bool
+    {
+        if (function_exists('tenant') && tenant()) {
+            return $user->isOwnerInTenant() || $user->hasTenantPermission('team.manage');
+        }
+
+        return $user->isAdmin();
+    }
+
     /**
      * Determinar se o usuário pode visualizar qualquer usuário
      */
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin();
+        return $this->isAdminOrOwner($user);
     }
 
     /**
@@ -19,12 +28,10 @@ class UserPolicy
      */
     public function view(User $user, User $target): bool
     {
-        // Admin vê tudo
-        if ($user->isAdmin()) {
+        if ($this->isAdminOrOwner($user)) {
             return true;
         }
 
-        // Usuário vê a si mesmo
         return $user->id === $target->id;
     }
 
@@ -33,7 +40,7 @@ class UserPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isAdmin();
+        return $this->isAdminOrOwner($user);
     }
 
     /**
@@ -41,12 +48,10 @@ class UserPolicy
      */
     public function update(User $user, User $target): bool
     {
-        // Admin pode atualizar qualquer um
-        if ($user->isAdmin()) {
+        if ($this->isAdminOrOwner($user)) {
             return true;
         }
 
-        // Usuário pode atualizar a si mesmo
         return $user->id === $target->id;
     }
 
@@ -55,8 +60,7 @@ class UserPolicy
      */
     public function delete(User $user, User $target): bool
     {
-        // Apenas admin pode deletar outro usuário
-        return $user->isAdmin() && $user->id !== $target->id;
+        return $this->isAdminOrOwner($user) && $user->id !== $target->id;
     }
 
     /**

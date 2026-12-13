@@ -19,6 +19,7 @@ class OrderServiceLine extends Model
     protected $fillable = [
         'order_of_service_id',
         'service_id',
+        'employee_id',
         'assigned_to',
         'quantity',
         'unit_price',
@@ -35,6 +36,7 @@ class OrderServiceLine extends Model
     ];
 
     protected $casts = [
+        'employee_id' => 'integer',
         'quantity' => 'decimal:2',
         'unit_price' => 'decimal:2',
         'cost_price' => 'decimal:2',
@@ -61,6 +63,16 @@ class OrderServiceLine extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class, 'service_id');
+    }
+
+    /**
+     * Primary responsible employee (mechanic/technician) for this service line.
+     * Structure is kept clean so a future pivot (order_service_line_employees) can split
+     * a service across multiple mechanics without breaking single-assignee workflows.
+     */
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'employee_id');
     }
 
     public function isPending(): bool

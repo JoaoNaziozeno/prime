@@ -7,13 +7,11 @@ use App\Http\Requests\Tenant\StoreEmployeeRequest;
 use App\Http\Requests\Tenant\UpdateEmployeeRequest;
 use App\Models\Master\User;
 use App\Models\Tenant\Employee;
+use App\Services\Tenant\EmployeeAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
@@ -251,95 +249,7 @@ class EmployeeController extends Controller
 
     protected function syncSystemAccess(Employee $employee, array $validated, bool $forceInviteOnNewAccess): ?string
     {
-        $company = tenant('company');
-        $email = isset($validated['email']) ? strtolower(trim((string) $validated['email'])) : null;
-        $profile = $validated['profile'] ?? null;
-
-        $user = $employee->user_id ? User::find($employee->user_id) : null;
-
-        if (!$user && $email) {
-            $user = User::where('email', $email)->first();
-        }
-
-        // Ensure another employee in this tenant is not already linked to this user
-        if ($user) {
-            $conflicting = Employee::where('user_id', $user->id)
-                ->where('id', '!=', $employee->id)
-                ->first();
-
-            if ($conflicting) {
-                throw ValidationException::withMessages([
-                    'email' => ['Este e-mail já está vinculado a outro membro da equipe.'],
-                ]);
-            }
-        }
-
-        $isNewUser = false;
-
-        if (!$user) {
-            if (!$email) {
-                throw ValidationException::withMessages([
-                    'email' => ['Informe o e-mail para liberar o acesso ao sistema.'],
-                ]);
-            }
-
-            $user = User::create([
-                'name' => $employee->name,
-                'email' => $email,
-                'phone' => $employee->whatsapp,
-                'password' => Hash::make(Str::random(40)),
-                'role' => $profile === 'Dono' ? 'admin' : 'user',
-                'is_active' => $employee->status === Employee::STATUS_ACTIVE,
-            ]);
-            $isNewUser = true;
-        } else {
-            $userUpdates = [
-                'name' => $employee->name,
-                'is_active' => $employee->status === Employee::STATUS_ACTIVE,
-            ];
-
-            if ($email && $email !== $user->email) {
-                if (User::where('email', $email)->where('id', '!=', $user->id)->exists()) {
-                    throw ValidationException::withMessages([
-                        'email' => ['Este e-mail já está em uso por outro usuário.'],
-                    ]);
-                }
-                $userUpdates['email'] = $email;
-            }
-
-            if ($employee->whatsapp) {
-                $userUpdates['phone'] = $employee->whatsapp;
-            }
-
-            if ($profile && !$user->isSuperAdmin()) {
-                $userUpdates['role'] = $profile === 'Dono' ? 'admin' : 'user';
-            }
-
-            $user->update($userUpdates);
-        }
-
-        if ($company) {
-            $pivotRole = $profile === 'Dono' ? 'admin' : 'user';
-            $company->users()->syncWithoutDetaching([
-                $user->id => ['role' => $pivotRole],
-            ]);
-        }
-
-        if ($profile) {
-            $user->syncTenantRole($profile);
-        }
-
-        $wasUnlinked = $employee->user_id !== $user->id;
-        if ($wasUnlinked) {
-            $employee->user_id = $user->id;
-            $employee->save();
-        }
-
-        if ($isNewUser || $wasUnlinked || $forceInviteOnNewAccess) {
-            return $this->issueInviteToken($employee);
-        }
-
-        return null;
+        return app(EmployeeAccessService::class)->syncSystemAccess($employee, $validated, $forceInviteOnNewAccess);
     }
 
     protected function disableSystemAccess(Employee $employee): void
@@ -364,15 +274,7 @@ class EmployeeController extends Controller
 
     public function issueInviteToken(Employee $employee): string
     {
-        $rawToken = Str::random(64);
-
-        $employee->update([
-            'invite_token_hash' => hash('sha256', $rawToken),
-            'invite_token_expires_at' => now()->addDays(7),
-            'invite_sent_at' => now(),
-        ]);
-
-        return $rawToken;
+        return app(EmployeeAccessService::class)->issueInviteToken($employee);
     }
 
     protected function formatEmployee(Employee $employee, ?string $rawInviteToken = null): array
